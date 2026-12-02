@@ -1,6 +1,8 @@
 @page "/"
 @page "/calendar"
-@inject MockCalendarEventService MockEvents
+@using HomeHubWeb.Common.Components
+@using HomeHubWeb.Features.Calendar.ViewModels
+@inherits ViewModelComponentBase<CalendarViewModel>
 
 <PageTitle>우리 집 캘린더 · HomeHub</PageTitle>
 
@@ -8,12 +10,12 @@
     <h1>우리 집 캘린더</h1>
     <section class="calendar" aria-label="월간 캘린더">
         <header class="calendar-header">
-            <h2>@month.ToString("yyyy년 M월")</h2>
+            <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
             <div class="calendar-actions">
-                <button class="button" @onclick="GoToToday">오늘</button>
+                <button class="button" @onclick="() => ExecuteCommand(ViewModel.GoToTodayCommand)">오늘</button>
                 <div class="month-nav">
-                    <button class="button icon-button" aria-label="이전 달" disabled="@(month == DateOnly.MinValue)" @onclick="() => MoveMonth(-1)">‹</button>
-                    <button class="button icon-button" aria-label="다음 달" disabled="@(month.Year == DateOnly.MaxValue.Year && month.Month == 12)" @onclick="() => MoveMonth(1)">›</button>
+                    <button class="button icon-button" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommand(ViewModel.PreviousMonthCommand)">‹</button>
+                    <button class="button icon-button" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommand(ViewModel.NextMonthCommand)">›</button>
                 </div>
             </div>
         </header>
@@ -23,7 +25,7 @@
                 <span>@name</span>
             }
         </div>
-        @foreach (var week in weeks)
+        @foreach (var week in ViewModel.Weeks)
         {
             <div class="week" style="--event-rows:@week.EventRows" @key="week.Sunday">
                 @for (var column = 0; column < 7; column++)
@@ -33,10 +35,10 @@
                         continue;
 
                     var day = DateOnly.FromDayNumber(dayNumber);
-                    <button class="day-hit weekday-@column @(day.Month != month.Month ? "outside" : "") @(day == today ? "today" : "")"
+                    <button class="day-hit weekday-@column @(day.Month != ViewModel.Month.Month ? "outside" : "") @(day == ViewModel.Today ? "today" : "")"
                             style="grid-column:@(column + 1)" aria-label="@($"{day:yyyy년 M월 d일} {Weekdays[column]}요일")"
-                            aria-current="@(day == today ? "date" : null)" aria-pressed="@(day == selected ? "true" : "false")"
-                            @onclick="() => SelectDay(day)">
+                            aria-current="@(day == ViewModel.Today ? "date" : null)" aria-pressed="@(day == ViewModel.SelectedDate ? "true" : "false")"
+                            @onclick="() => ExecuteCommand(ViewModel.SelectDateCommand, day)">
                         <span>@day.Day</span>
                     </button>
                 }
