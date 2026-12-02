@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "HomeHubWeb (Chrome, HTTP)",
+            "type": "blazorwasm",
+            "request": "launch",
+            "cwd": "${workspaceFolder}/HomeHubWeb",
+            "url": "http://localhost:5113",
+            "browser": "chrome"
+        }
+    ]
+}
