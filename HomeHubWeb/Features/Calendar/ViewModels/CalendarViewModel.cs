@@ -11,8 +11,13 @@ public sealed partial class CalendarViewModel : ObservableObject
     #region Constructors
 
     public CalendarViewModel(MockCalendarEventService mockEvents)
+        : this(mockEvents, DateOnly.FromDateTime(DateTime.Now))
     {
-        Today = DateOnly.FromDateTime(DateTime.Now);
+    }
+
+    internal CalendarViewModel(MockCalendarEventService mockEvents, DateOnly today)
+    {
+        Today = today;
         Events = mockEvents.GetEvents(Today);
         SelectedDate = Today;
         Month = new DateOnly(Today.Year, Today.Month, 1);

@@ -1,3 +1,6 @@
 <Solution>
   <Project Path="HomeHubWeb/HomeHubWeb.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/HomeHubWeb.Tests/HomeHubWeb.Tests.csproj" />
+  </Folder>
 </Solution>

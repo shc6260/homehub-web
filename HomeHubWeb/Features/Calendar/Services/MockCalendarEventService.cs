@@ -9,7 +9,7 @@ public sealed class MockCalendarEventService
         var first = new DateOnly(today.Year, today.Month, 1);
         var last = first.AddDays(DateTime.DaysInMonth(today.Year, today.Month) - 1);
 
-        return
+        List<CalendarEventModel> events =
         [
             Create("월간 장보기", first.AddDays(2), "sage", hour: 11),
             Create("치과 정기 검진", first.AddDays(5), "blue", hour: 10),
@@ -21,13 +21,20 @@ public sealed class MockCalendarEventService
             Create("여행 짐 챙기기", last.AddDays(-1), "lavender", days: 2),
             Create("택배 수령", today, "amber"),
             Create("세탁소 들르기", today, "lavender", hour: 15),
-            Create("가족 저녁 식사", today, "rose", hour: 19),
-            Create("병원 예약", today.AddDays(1), "blue", hour: 10),
-            Create("동네 산책", today.AddDays(2), "sage", hour: 17),
-            Create("주말 장보기", today.AddDays(4), "sage", hour: 15)
+            Create("가족 저녁 식사", today, "rose", hour: 19)
         ];
+
+        var remainingDays = DateOnly.MaxValue.DayNumber - today.DayNumber;
+        if (remainingDays >= 1)
+            events.Add(Create("병원 예약", today.AddDays(1), "blue", hour: 10));
+        if (remainingDays >= 2)
+            events.Add(Create("동네 산책", today.AddDays(2), "sage", hour: 17));
+        if (remainingDays >= 4)
+            events.Add(Create("주말 장보기", today.AddDays(4), "sage", hour: 15));
+
+        return events;
     }
 
     private static CalendarEventModel Create(string title, DateOnly start, string color, int days = 0, int? hour = null) =>
-        new(title, start, start.AddDays(days), color, hour is int time ? new TimeOnly(time, 0) : null);
+        new(title, start, DateOnly.FromDayNumber(Math.Min(start.DayNumber + days, DateOnly.MaxValue.DayNumber)), color, hour is int time ? new TimeOnly(time, 0) : null);
 }
