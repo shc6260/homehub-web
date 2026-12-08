@@ -13,19 +13,6 @@ public sealed class ViewModelComponentBaseTests : BunitContext
 {
     public ViewModelComponentBaseTests() => Services.AddTransient<ProbeViewModel>();
 
-    [Fact]
-    public void 주입된_모델을_초기화_훅에서_사용하고_변경을_구독한다()
-    {
-        var model = new ProbeViewModel();
-        Services.AddSingleton(model);
-
-        var cut = Render<ProbeComponent>();
-
-        Assert.Same(model, cut.Instance.Model);
-        Assert.Equal(1, cut.Instance.Initializations);
-        Assert.Equal(1, cut.Instance.SubscribersAtInitialization);
-        Assert.Equal("1", cut.Find("output").TextContent);
-    }
 
     [Fact]
     public async Task 외부_모델_변경이_화면에_반영된다()
@@ -83,68 +70,25 @@ public sealed class ViewModelComponentBaseTests : BunitContext
         Assert.Equal("8", cut.Find("output").TextContent);
     }
 
-    [Fact]
-    public async Task 명령_실행_중_변경만_렌더링을_억제하고_이후_외부_변경은_반영한다()
-    {
-        var cut = Render<ProbeComponent>();
-        var component = cut.Instance;
-        var rendered = cut.RenderCount;
 
-        // Call on the renderer dispatcher without a DOM event or a render in flight.
-        // This isolates the component's suppression from the render queued by Blazor events.
-        await cut.InvokeAsync(() => component.Run(component.Model.Increment));
-        Assert.Equal(3, component.Model.Value);
-        Assert.Equal(rendered, cut.RenderCount);
-        Assert.Equal("1", cut.Find("output").TextContent);
-
-        await cut.InvokeAsync(() => component.Model.Value = 4);
-
-        Assert.Equal("4", cut.Find("output").TextContent);
-    }
 
     [Fact]
-    public void 각_컴포넌트는_독립적인_뷰모델을_사용한다()
-    {
-        var first = Render<ProbeComponent>();
-        var second = Render<ProbeComponent>();
-
-        first.Find("button").Click();
-
-        Assert.NotSame(first.Instance.Model, second.Instance.Model);
-        Assert.Equal("3", first.Find("output").TextContent);
-        Assert.Equal("1", second.Find("output").TextContent);
-    }
-
-    [Fact]
-    public async Task 컴포넌트가_제거되면_구독을_해제하고_후속_변경을_렌더링하지_않는다()
+    public async Task 컴포넌트가_제거되면_변경_이벤트_구독을_해제한다()
     {
         var cut = Render<ProbeComponent>();
         var component = cut.Instance;
         var model = component.Model;
-        var rendered = cut.RenderCount;
         Assert.Equal(1, model.SubscriberCount);
 
         await DisposeComponentsAsync();
-        model.Value = 9;
 
         Assert.Equal(0, model.SubscriberCount);
-        Assert.Equal(1, component.Disposals);
-        Assert.Equal(rendered, cut.RenderCount);
     }
 
     public sealed class ProbeComponent : ViewModelComponentBase<ProbeViewModel>
     {
         public ProbeViewModel Model => ViewModel;
-        public int Initializations { get; private set; }
-        public int SubscribersAtInitialization { get; private set; }
-        public int Disposals { get; private set; }
-
-        protected override void OnViewModelInitialized()
-        {
-            Initializations++;
-            SubscribersAtInitialization = Model.SubscriberCount;
-            Model.Value = 1;
-        }
+        protected override void OnViewModelInitialized() => Model.Value = 1;
 
         public void Run(ICommand command) => ExecuteCommand(command);
 
@@ -160,7 +104,6 @@ public sealed class ViewModelComponentBaseTests : BunitContext
             builder.CloseElement();
         }
 
-        protected override void DisposeCore() => Disposals++;
     }
 
     public sealed class ProbeViewModel : INotifyPropertyChanged

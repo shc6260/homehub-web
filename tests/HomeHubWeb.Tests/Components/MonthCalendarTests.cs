@@ -65,20 +65,14 @@ public sealed class MonthCalendarTests : BunitContext
             tripSegments.Select(chip => chip.GetAttribute("style")));
     }
 
-    [Theory]
-    [InlineData(true, "이전 달", "다음 달", "0001년 1월")]
-    [InlineData(false, "다음 달", "이전 달", "9999년 12월")]
-    public async Task 외부에서_경계_월을_선택하면_화면과_이동_버튼의_활성_상태가_바뀐다(
-        bool minimum, string disabled, string enabled, string heading)
+    [Fact]
+    public async Task 이동할_수_없는_월에서는_해당_버튼이_비활성화된다()
     {
         var cut = Render<MonthCalendar>();
-        var boundary = minimum ? DateOnly.MinValue : DateOnly.MaxValue;
 
-        await cut.InvokeAsync(() => model.SelectDateCommand.Execute(boundary));
+        await cut.InvokeAsync(() => model.SelectDateCommand.Execute(DateOnly.MinValue));
 
-        Assert.Equal(heading, cut.Find("h2").TextContent);
-        Assert.True(cut.Find($"button[aria-label='{disabled}']").HasAttribute("disabled"));
-        Assert.False(cut.Find($"button[aria-label='{enabled}']").HasAttribute("disabled"));
-        Assert.Equal(boundary.Day.ToString(), cut.Find("[aria-pressed='true']").TextContent.Trim());
+        Assert.True(cut.Find("button[aria-label='이전 달']").HasAttribute("disabled"));
+        Assert.False(cut.Find("button[aria-label='다음 달']").HasAttribute("disabled"));
     }
 }

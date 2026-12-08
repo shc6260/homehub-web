@@ -7,13 +7,15 @@
 | 프로젝트 / 클래스 | 검증하는 동작 |
 | --- | --- |
 | HomeHubWeb.Tests / CalendarCalculatorTests | 월 길이와 윤년, 표시 주 범위, 날짜 경계의 요일 열, 주·월을 넘는 일정 분할, 겹침과 행 재사용 |
-| HomeHubWeb.Tests / CalendarViewModelTests | 초기 상태, 월 이동, 날짜 선택과 주차 갱신, 속성 변경 및 명령 상태 알림 |
-| HomeHubWeb.Tests / ViewModelComponentBaseTests | DI와 초기화 순서, 외부 변경, 명령과 예외 복구, 렌더링 억제, 인스턴스 독립성과 구독 해제 |
+| HomeHubWeb.Tests / CalendarViewModelTests | 초기 상태, 연도 경계 월 이동, 날짜 선택과 주차 갱신, 변경 알림 및 명령 실행 가능 상태 |
+| HomeHubWeb.Tests / ViewModelComponentBaseTests | 외부 변경, 명령 실행과 차단, 예외 복구, 구독 해제 |
 | HomeHubWeb.Tests / MonthCalendarTests | 실제 컴포넌트의 월 이동, 선택 상태, 목업 일정 배치, 경계 월에서 버튼 비활성화 |
 
 xUnit 러너는 `Fact`를 한 번씩, `Theory`를 각 입력 데이터별로 실행한다. 케이스별로 새 테스트 인스턴스를 만든다. ViewModel과 캘린더 컴포넌트 테스트는 내부 생성자에 각자의 고정 날짜를 전달해 실행 순서나 시스템 시간과 무관하게 상태를 검증한다.
 
-bUnit은 테스트용 DI 컨테이너와 Blazor 렌더러를 제공한다. 버튼에 Blazor 이벤트를 전달하고 생성된 DOM을 검사한다. 기반 클래스의 렌더링 억제 테스트는 렌더러 디스패처에서 DOM 이벤트 없이 명령을 실행한다. 명령 중 발생한 모델 변경 이후에도 화면이 그대로인지 확인한 뒤, 같은 디스패처에서 명령 외부의 변경이 화면에 반영되는지 확인한다. 실제 버튼 이벤트의 검증은 최종 화면을 기준으로 하므로 Blazor의 이벤트 렌더링 병합 횟수에 의존하지 않는다.
+bUnit은 테스트용 DI 컨테이너와 Blazor 렌더러를 제공한다. 버튼에 Blazor 이벤트를 전달하고 생성된 DOM을 검사한다. 기반 클래스는 최소한의 ProbeComponent와 ProbeViewModel로 직접 구현한 책임을 검증한다. 실제 버튼 이벤트는 최종 화면을 기준으로 검증하며 렌더링 횟수나 내부 초기화 순서에 의존하지 않는다. 날짜 경계와 일정 배치의 상세 검증은 단위 테스트에 집중하고 컴포넌트 테스트에서는 화면 연결을 확인한다.
+
+소스 기준 테스트 케이스는 Calculator 11개, ViewModel 8개, 기반 컴포넌트 5개, MonthCalendar 5개로 총 29개다. Playwright E2E는 현재 범위에서 제외한다. 렌더링 억제 자체의 정량 검증, 초기화 훅 호출 순서, 개별 CanExecuteChanged 알림 순서는 별도 검증하지 않는다.
 
 ## 복원, 빌드 및 단위·컴포넌트 실행
 

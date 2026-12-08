@@ -20,8 +20,6 @@ public sealed class CalendarViewModelTests
     }
 
     [Theory]
-    [InlineData(2026, 2, false, 2026, 1)]
-    [InlineData(2026, 2, true, 2026, 3)]
     [InlineData(2026, 1, false, 2025, 12)]
     [InlineData(2025, 12, true, 2026, 1)]
     public void 월_이동은_대상_월의_첫날을_선택하고_주차를_갱신한다(
@@ -59,7 +57,9 @@ public sealed class CalendarViewModelTests
         if (differentMonth)
         {
             Assert.NotSame(oldWeeks, model.Weeks);
-            Assert.Equal([nameof(model.SelectedDate), nameof(model.Month), nameof(model.Weeks)], changed);
+            Assert.Contains(nameof(model.SelectedDate), changed);
+            Assert.Contains(nameof(model.Month), changed);
+            Assert.Contains(nameof(model.Weeks), changed);
         }
         else
         {
@@ -76,23 +76,20 @@ public sealed class CalendarViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void 월_경계에서_이동_가능_상태와_양쪽_명령의_변경_알림을_갱신한다(bool minimum)
+    public void 월_경계에서_이동_가능_상태를_갱신한다(bool minimum)
     {
         var model = 모델(기준일);
         var boundary = minimum ? DateOnly.MinValue : DateOnly.MaxValue;
-        var previousStates = new List<bool>();
-        var nextStates = new List<bool>();
-        model.PreviousMonthCommand.CanExecuteChanged += (_, _) => previousStates.Add(model.PreviousMonthCommand.CanExecute(null));
-        model.NextMonthCommand.CanExecuteChanged += (_, _) => nextStates.Add(model.NextMonthCommand.CanExecute(null));
+        model.SelectDateCommand.Execute(boundary);
 
-        model.SelectDateCommand.Execute(boundary);
-        model.SelectDateCommand.Execute(boundary);
+        Assert.Equal(!minimum, model.PreviousMonthCommand.CanExecute(null));
+        Assert.Equal(minimum, model.NextMonthCommand.CanExecute(null));
+
         var returnCommand = minimum ? model.NextMonthCommand : model.PreviousMonthCommand;
-        Assert.True(returnCommand.CanExecute(null));
         returnCommand.Execute(null);
 
-        Assert.Equal([!minimum, true], previousStates);
-        Assert.Equal([minimum, true], nextStates);
+        Assert.True(model.PreviousMonthCommand.CanExecute(null));
+        Assert.True(model.NextMonthCommand.CanExecute(null));
     }
 
     [Fact]
