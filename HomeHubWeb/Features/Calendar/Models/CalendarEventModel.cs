@@ -4,5 +4,5 @@ public sealed record CalendarEventModel(
     string Title,
     DateOnly StartDate,
     DateOnly EndDate,
-    string Color,
+    string? Color,
     TimeOnly? StartTime);

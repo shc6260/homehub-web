@@ -12,13 +12,24 @@
         <header class="calendar-header">
             <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
             <div class="calendar-actions">
-                <button class="button" @onclick="() => ExecuteCommand(ViewModel.GoToTodayCommand)">오늘</button>
+                <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.GoToTodayCommand)">오늘</button>
                 <div class="month-nav">
-                    <button class="button icon-button" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommand(ViewModel.PreviousMonthCommand)">‹</button>
-                    <button class="button icon-button" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommand(ViewModel.NextMonthCommand)">›</button>
+                    <button class="button icon-button" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.PreviousMonthCommand)">‹</button>
+                    <button class="button icon-button" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.NextMonthCommand)">›</button>
                 </div>
             </div>
         </header>
+        @if (ViewModel.IsLoading)
+        {
+            <p role="status">일정을 불러오는 중입니다.</p>
+        }
+        @if (ViewModel.LoadError is { } error)
+        {
+            <div>
+                <p role="alert">@error</p>
+                <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.RetryCommand)">다시 시도</button>
+            </div>
+        }
         <div class="weekdays" aria-hidden="true">
             @foreach (var name in Weekdays)
             {
@@ -38,15 +49,15 @@
                     <button class="day-hit weekday-@column @(day.Month != ViewModel.Month.Month ? "outside" : "") @(day == ViewModel.Today ? "today" : "")"
                             style="grid-column:@(column + 1)" aria-label="@($"{day:yyyy년 M월 d일} {Weekdays[column]}요일")"
                             aria-current="@(day == ViewModel.Today ? "date" : null)" aria-pressed="@(day == ViewModel.SelectedDate ? "true" : "false")"
-                            @onclick="() => ExecuteCommand(ViewModel.SelectDateCommand, day)">
+                            @onclick="() => ExecuteCommandAsync(ViewModel.SelectDateCommand, day)">
                         <span>@day.Day</span>
                     </button>
                 }
                 @foreach (var segment in week.Segments)
                 {
                     var item = segment.Event;
-                    <div class="event-chip @item.Color @(item.StartDate == item.EndDate && item.StartTime is not null ? "timed" : "")"
-                         style="grid-column:@segment.Column / span @segment.Length; grid-row:@segment.Row">
+                    <div class="event-chip @PaletteClass(item.Color) @(item.StartDate == item.EndDate && item.StartTime is not null ? "timed" : "")"
+                         style="@($"grid-column:{segment.Column} / span {segment.Length}; grid-row:{segment.Row}{CustomColorStyle(item.Color)}")">
                         @if (item.StartTime is { } time && item.StartDate.DayNumber >= week.Sunday)
                         {
                             <span class="chip-time">@time.ToString("HH:mm")</span>

@@ -8,7 +8,13 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped<MockCalendarEventService>();
+var appBase = new Uri(builder.HostEnvironment.BaseAddress);
+var apiBase = builder.Configuration["CalendarApi:BaseAddress"] ?? "/";
+builder.Services.AddScoped(_ => new HttpClient
+{
+    BaseAddress = new Uri(appBase, apiBase.TrimEnd('/') + "/")
+});
+builder.Services.AddScoped<ICalendarEventService, CalendarApiService>();
 builder.Services.AddTransient<CalendarViewModel>();
 
 await builder.Build().RunAsync();

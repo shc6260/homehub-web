@@ -2,9 +2,18 @@ using HomeHubWeb.Features.Calendar.Models;
 
 namespace HomeHubWeb.Features.Calendar.Services;
 
-public sealed class MockCalendarEventService
+public sealed class MockCalendarEventService(DateOnly today) : ICalendarEventService
 {
-    public IReadOnlyList<CalendarEventModel> GetEvents(DateOnly today)
+    public Task<IReadOnlyList<CalendarEventModel>> GetEventsAsync(DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<CalendarEventModel> events = GetEvents(today)
+            .Where(item => item.StartDate <= endDate && item.EndDate >= startDate)
+            .ToArray();
+        return Task.FromResult(events);
+    }
+
+    private static IReadOnlyList<CalendarEventModel> GetEvents(DateOnly today)
     {
         var first = new DateOnly(today.Year, today.Month, 1);
         var last = first.AddDays(DateTime.DaysInMonth(today.Year, today.Month) - 1);

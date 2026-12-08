@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.AspNetCore.Components;
 
 namespace HomeHubWeb.Common.Components;
@@ -36,6 +37,10 @@ public abstract class ViewModelComponentBase<T> : ComponentBase, IDisposable whe
             executingViewCommand = false;
         }
     }
+
+    // Return the task to Blazor and let PropertyChanged render updates during the request.
+    protected Task ExecuteCommandAsync(IAsyncRelayCommand command, object? parameter = null) =>
+        command.CanExecute(parameter) ? command.ExecuteAsync(parameter) : Task.CompletedTask;
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {

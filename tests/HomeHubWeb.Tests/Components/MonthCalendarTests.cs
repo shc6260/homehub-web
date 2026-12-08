@@ -12,7 +12,7 @@ public sealed class MonthCalendarTests : BunitContext
 
     public MonthCalendarTests()
     {
-        model = new CalendarViewModel(new MockCalendarEventService(), new DateOnly(2026, 2, 10));
+        model = new CalendarViewModel(new MockCalendarEventService(new DateOnly(2026, 2, 10)), new DateOnly(2026, 2, 10));
         Services.AddSingleton(model);
     }
 
@@ -70,7 +70,7 @@ public sealed class MonthCalendarTests : BunitContext
     {
         var cut = Render<MonthCalendar>();
 
-        await cut.InvokeAsync(() => model.SelectDateCommand.Execute(DateOnly.MinValue));
+        await cut.InvokeAsync(() => model.SelectDateCommand.ExecuteAsync(DateOnly.MinValue));
 
         Assert.True(cut.Find("button[aria-label='이전 달']").HasAttribute("disabled"));
         Assert.False(cut.Find("button[aria-label='다음 달']").HasAttribute("disabled"));
