@@ -5,4 +5,7 @@ public sealed record CalendarEventModel(
     DateOnly StartDate,
     DateOnly EndDate,
     string? Color,
-    TimeOnly? StartTime);
+    TimeOnly? StartTime)
+{
+    public long Id { get; init; }
+}

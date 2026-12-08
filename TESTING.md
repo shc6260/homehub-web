@@ -54,7 +54,7 @@ dotnet run --project ../HomeHub/src/HomeHub.Api --launch-profile http
 
 VS Code에서 `HomeHubWeb (Chrome, HTTP)`로 F5를 실행하거나, 터미널에서 `dotnet run --project HomeHubWeb --launch-profile http`를 실행한다. 웹은 `http://localhost:5113`에서 열리고, 개발용 설정은 캘린더 요청을 `http://localhost:5158`로 보낸다.
 
-백엔드의 개발 환경 CORS 정책은 웹 출처 `http://localhost:5113`에서 오는 GET 요청을 허용한다. 기존 API 프로세스가 실행 중이면 이 변경이 적용되도록 다시 빌드해 시작한다.
+백엔드의 개발 환경 CORS 정책은 웹 출처 `http://localhost:5113`에서 오는 GET, POST, PUT, DELETE 요청과 `Content-Type` 헤더를 허용한다. 기존 API 프로세스가 실행 중이면 이 변경이 적용되도록 다시 빌드해 시작한다.
 
 ### 홈서버와 환경별 주소
 

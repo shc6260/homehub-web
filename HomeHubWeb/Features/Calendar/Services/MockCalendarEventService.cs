@@ -4,14 +4,59 @@ namespace HomeHubWeb.Features.Calendar.Services;
 
 public sealed class MockCalendarEventService(DateOnly today) : ICalendarEventService
 {
+    private readonly Dictionary<long, CalendarEventDetails> events = GetEvents(today)
+        .Select((item, index) => new CalendarEventDetails(index + 1, item.Title, null,
+            item.StartDate, item.EndDate, item.StartTime, item.StartTime?.AddHours(1),
+            item.StartTime is null, item.Color))
+        .ToDictionary(item => item.Id);
+
+    private long nextId = 100;
+
     public Task<IReadOnlyList<CalendarEventModel>> GetEventsAsync(DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<CalendarEventModel> events = GetEvents(today)
+        IReadOnlyList<CalendarEventModel> matches = events.Values
             .Where(item => item.StartDate <= endDate && item.EndDate >= startDate)
+            .Select(item => new CalendarEventModel(item.Title, item.StartDate, item.EndDate,
+                item.Color, item.StartTime) { Id = item.Id })
             .ToArray();
-        return Task.FromResult(events);
+        return Task.FromResult(matches);
     }
+
+    public Task<CalendarEventDetails> GetEventAsync(long id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return events.TryGetValue(id, out var item)
+            ? Task.FromResult(item)
+            : Task.FromException<CalendarEventDetails>(EventNotFound());
+    }
+
+    public Task CreateEventAsync(CalendarEventInput input, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var item = ToDetails(nextId++, input);
+        events.Add(item.Id, item);
+        return Task.CompletedTask;
+    }
+
+    public async Task UpdateEventAsync(long id, CalendarEventInput input, CancellationToken cancellationToken)
+    {
+        await GetEventAsync(id, cancellationToken);
+        events[id] = ToDetails(id, input);
+    }
+
+    public Task DeleteEventAsync(long id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return events.Remove(id) ? Task.CompletedTask : Task.FromException(EventNotFound());
+    }
+
+    private static CalendarEventDetails ToDetails(long id, CalendarEventInput input) =>
+        new(id, input.Title, input.Description, input.StartDate, input.EndDate,
+            input.StartTime, input.EndTime, input.IsAllDay, input.Color);
+
+    private static HttpRequestException EventNotFound() =>
+        new("Calendar event not found.", null, System.Net.HttpStatusCode.NotFound);
 
     private static IReadOnlyList<CalendarEventModel> GetEvents(DateOnly today)
     {

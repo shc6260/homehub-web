@@ -40,7 +40,8 @@ button:disabled { opacity: .58; cursor: default; }
 .day-hit[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--selected-line); }
 .day-hit span { display: inline-grid; place-items: center; width: 22px; height: 22px; font-size: 12px; border-radius: 50%; font-weight: 650; }
 .day-hit.today span { background: var(--accent); color: #fff; }
-.event-chip { pointer-events: none; z-index: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: left; }
+.event-chip { z-index: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: left; }
+.event-chip:disabled { opacity: 1; }
 .event-chip { display: flex; align-items: center; gap: 4px; margin: 0 3px 3px; padding: 0 5px; border-radius: 4px; background: var(--event-bg); color: var(--event-ink); font-size: 11px; font-weight: 700; }
 .event-chip.timed { background: transparent; }
 .event-chip.timed::before { content: ""; width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--event-dot); }
@@ -62,3 +63,7 @@ button:disabled { opacity: .58; cursor: default; }
 .rose { --event-bg: #f6e8ee; --event-ink: #85465d; --event-dot: #a3647a; }
 .amber { --event-bg: #f7efdd; --event-ink: #77531f; --event-dot: #986e39; }
 .lavender { --event-bg: #eee9f8; --event-ink: #624c91; --event-dot: #7863a6; }
+
+.event-panel { max-width: 520px; margin-bottom: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.event-panel > .button { display: inline-grid; margin: 0 4px 4px 0; }
+.calendar-actions { justify-content: flex-end; flex-wrap: wrap; }

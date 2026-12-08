@@ -7,22 +7,51 @@ namespace HomeHubWeb.Features.Calendar.Services;
 
 public sealed class CalendarApiService(HttpClient httpClient) : ICalendarEventService
 {
+    private const string EventsPath = "api/calendar-events";
+
     public async Task<IReadOnlyList<CalendarEventModel>> GetEventsAsync(DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
     {
         var url = FormattableString.Invariant(
-            $"api/calendar-events?startDate={startDate:yyyy-MM-dd}&endDate={endDate:yyyy-MM-dd}");
+            $"{EventsPath}?startDate={startDate:yyyy-MM-dd}&endDate={endDate:yyyy-MM-dd}");
         var events = await httpClient.GetFromJsonAsync(
-            url, CalendarApiJsonContext.Default.CalendarEventDtoArray, cancellationToken)
+            url, CalendarApiJsonContext.Default.CalendarEventDetailsArray, cancellationToken)
             ?? throw new JsonException("Expected a calendar event array.");
 
         return events.Select(item => new CalendarEventModel(
             item.Title, item.StartDate, item.EndDate, item.Color,
-            item.IsAllDay ? null : item.StartTime)).ToArray();
+            item.IsAllDay ? null : item.StartTime) { Id = item.Id }).ToArray();
     }
+
+    public async Task<CalendarEventDetails> GetEventAsync(long id, CancellationToken cancellationToken) =>
+        await httpClient.GetFromJsonAsync(EventPath(id),
+            CalendarApiJsonContext.Default.CalendarEventDetails, cancellationToken)
+        ?? throw new JsonException("Expected a calendar event.");
+
+    public async Task CreateEventAsync(CalendarEventInput input, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            EventsPath, input, CalendarApiJsonContext.Default.CalendarEventInput, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task UpdateEventAsync(long id, CalendarEventInput input, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PutAsJsonAsync(
+            EventPath(id), input, CalendarApiJsonContext.Default.CalendarEventInput, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task DeleteEventAsync(long id, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.DeleteAsync(EventPath(id), cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static string EventPath(long id) => FormattableString.Invariant($"{EventsPath}/{id}");
 }
 
-internal sealed record CalendarEventDto(string Title, DateOnly StartDate, DateOnly EndDate, TimeOnly? StartTime, bool IsAllDay, string? Color);
-
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
-[JsonSerializable(typeof(CalendarEventDto[]))]
+[JsonSerializable(typeof(CalendarEventDetails[]))]
+[JsonSerializable(typeof(CalendarEventDetails))]
+[JsonSerializable(typeof(CalendarEventInput))]
 internal sealed partial class CalendarApiJsonContext : JsonSerializerContext;

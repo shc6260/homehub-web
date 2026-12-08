@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using HomeHubWeb.Features.Calendar.Models;
 using HomeHubWeb.Features.Calendar.Services;
 using HomeHubWeb.Features.Calendar.ViewModels;
 
@@ -50,9 +51,9 @@ public sealed class CalendarApiServiceTests
             new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 4), CancellationToken.None);
 
         Assert.Collection(events,
-            trip => Assert.Equal(new("여행", new(2026, 2, 28), new(2026, 3, 2), null, null), trip),
-            appointment => Assert.Equal(new("예약", new(2026, 3, 2), new(2026, 3, 2), "#3B82F6",
-                TimeOnly.Parse("13:45:12.123456", CultureInfo.InvariantCulture)), appointment));
+            trip => Assert.Equal(new CalendarEventModel("여행", new(2026, 2, 28), new(2026, 3, 2), null, null) { Id = 1 }, trip),
+            appointment => Assert.Equal(new CalendarEventModel("예약", new(2026, 3, 2), new(2026, 3, 2), "#3B82F6",
+                TimeOnly.Parse("13:45:12.123456", CultureInfo.InvariantCulture)) { Id = 2 }, appointment));
     }
 }
 

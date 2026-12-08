@@ -1,0 +1,31 @@
+@using HomeHubWeb.Features.Calendar.Models
+
+<h2>일정 상세</h2>
+<dl>
+    <dt>제목</dt>
+    <dd>@Item.Title</dd>
+    <dt>설명</dt>
+    <dd style="white-space: pre-wrap">@(Item.Description ?? "—")</dd>
+    <dt>시작일</dt>
+    <dd>@Item.StartDate.ToString("yyyy-MM-dd")</dd>
+    <dt>종료일</dt>
+    <dd>@Item.EndDate.ToString("yyyy-MM-dd")</dd>
+    @if (Item.IsAllDay)
+    {
+        <dt>시간</dt>
+        <dd>종일</dd>
+    }
+    else
+    {
+        <dt>시작 시간</dt>
+        <dd>@Item.StartTime?.ToString("HH:mm:ss")</dd>
+        <dt>종료 시간</dt>
+        <dd>@Item.EndTime?.ToString("HH:mm:ss")</dd>
+    }
+    <dt>색상</dt>
+    <dd>@(Item.Color ?? "—")</dd>
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public CalendarEventDetails Item { get; set; } = default!;
+}

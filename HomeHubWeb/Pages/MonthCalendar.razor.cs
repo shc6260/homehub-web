@@ -6,7 +6,11 @@ public partial class MonthCalendar
 
     protected override Task OnInitializedAsync() => ViewModel.InitializeAsync();
 
-    protected override void DisposeCore() => ViewModel.CancelLoading();
+    protected override void DisposeCore()
+    {
+        ViewModel.CancelEventRequest();
+        ViewModel.CancelLoading();
+    }
 
     private static string PaletteClass(string? color) => color switch
     {

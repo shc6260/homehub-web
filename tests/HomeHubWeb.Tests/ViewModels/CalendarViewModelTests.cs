@@ -135,6 +135,11 @@ public sealed class CalendarViewModelTests
 
     private sealed class PendingEventService : ICalendarEventService
     {
+        public Task<CalendarEventDetails> GetEventAsync(long id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task CreateEventAsync(CalendarEventInput input, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task UpdateEventAsync(long id, CalendarEventInput input, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task DeleteEventAsync(long id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public List<(CancellationToken Token, TaskCompletionSource<IReadOnlyList<CalendarEventModel>> Response)> Requests { get; } = [];
 
         public Task<IReadOnlyList<CalendarEventModel>> GetEventsAsync(

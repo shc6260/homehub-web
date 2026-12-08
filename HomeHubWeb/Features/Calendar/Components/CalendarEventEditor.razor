@@ -1,0 +1,70 @@
+@using HomeHubWeb.Features.Calendar.Models
+@using Microsoft.AspNetCore.Components.Forms
+
+<EditForm EditContext="editContext" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <fieldset disabled="@Busy">
+        <legend>@(IsEditing ? "일정 수정" : "일정 등록")</legend>
+        <label>
+            제목
+            <InputText @bind-Value="Draft.Title" maxlength="200" />
+        </label>
+        <ValidationMessage For="() => Draft.Title" />
+        <label>
+            설명
+            <InputTextArea @bind-Value="Draft.Description" />
+        </label>
+        <label>
+            시작일
+            <InputDate @bind-Value="Draft.StartDate" />
+        </label>
+        <ValidationMessage For="() => Draft.StartDate" />
+        <label>
+            종료일
+            <InputDate @bind-Value="Draft.EndDate" />
+        </label>
+        <ValidationMessage For="() => Draft.EndDate" />
+        <label class="checkbox">
+            <InputCheckbox @bind-Value="Draft.IsAllDay" /> 종일 일정
+        </label>
+        @if (!Draft.IsAllDay)
+        {
+            <label>
+                시작 시간
+                <InputDate Type="InputDateType.Time" step="any" @bind-Value="Draft.StartTime" />
+            </label>
+            <ValidationMessage For="() => Draft.StartTime" />
+            <label>
+                종료 시간
+                <InputDate Type="InputDateType.Time" step="any" @bind-Value="Draft.EndTime" />
+            </label>
+            <ValidationMessage For="() => Draft.EndTime" />
+        }
+        <label>
+            색상
+            <InputText @bind-Value="Draft.Color" placeholder="#3B82F6" />
+        </label>
+        <div class="editor-actions">
+            <button type="submit">저장</button>
+            <button type="button" @onclick="OnCancel">취소</button>
+        </div>
+    </fieldset>
+</EditForm>
+
+@code {
+    [Parameter, EditorRequired] public CalendarEventDraft Draft { get; set; } = default!;
+    [Parameter] public bool IsEditing { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private EditContext editContext = default!;
+
+    protected override void OnParametersSet()
+    {
+        if (editContext?.Model != Draft)
+            editContext = new EditContext(Draft);
+    }
+
+    private Task Save() => Busy ? Task.CompletedTask : OnSave.InvokeAsync();
+}
