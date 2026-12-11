@@ -26,7 +26,7 @@ pipeline {
                             ''|*[!0-9.]*) echo "Set DEPLOY_HOST to the LXC IPv4 address"; exit 1 ;;
                         esac
                         target="$SSH_USER@$DEPLOY_HOST"
-                        remote=$(ssh -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'mktemp -d /srv/static/web/.homehub-stage.XXXXXXXX')
+                        remote=$(ssh -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" 'mktemp -d /tmp/homehub-stage.XXXXXXXX')
                         trap 'ssh -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "rm -rf -- $remote" || true' EXIT
                         scp -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes artifacts/homehub-web.tar.gz "$target:$remote/site.tar.gz"
                         ssh -i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "set -eu; mkdir $remote/site; tar -xzf $remote/site.tar.gz -C $remote/site; test -s $remote/site/index.html; test -d $remote/site/_framework; rsync -r --delete --delay-updates --chmod=D755,F644 $remote/site/ /srv/static/web/homehub/"
