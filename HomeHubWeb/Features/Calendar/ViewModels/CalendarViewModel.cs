@@ -9,18 +9,20 @@ namespace HomeHubWeb.Features.Calendar.ViewModels;
 public sealed partial class CalendarViewModel : ObservableObject
 {
     private readonly ICalendarEventService eventService;
+    private readonly EventTypeApiService eventTypeService;
     private CancellationTokenSource? currentRequest;
 
     #region Constructors
 
-    public CalendarViewModel(ICalendarEventService eventService)
-        : this(eventService, DateOnly.FromDateTime(DateTime.Now))
+    public CalendarViewModel(ICalendarEventService eventService, EventTypeApiService eventTypeService)
+        : this(eventService, eventTypeService, DateOnly.FromDateTime(DateTime.Now))
     {
     }
 
-    internal CalendarViewModel(ICalendarEventService eventService, DateOnly today)
+    internal CalendarViewModel(ICalendarEventService eventService, EventTypeApiService eventTypeService, DateOnly today)
     {
         this.eventService = eventService;
+        this.eventTypeService = eventTypeService;
         Today = today;
         SelectedDate = today;
         Month = new DateOnly(today.Year, today.Month, 1);

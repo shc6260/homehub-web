@@ -11,6 +11,11 @@ namespace HomeHubWeb.Tests.Components;
 
 public sealed class CalendarCrudTests : BunitContext
 {
+    private const string TypesPath = "/api/event-types";
+    private const string Types = """
+        [{"id":5,"name":"집안일","isSystem":false},{"id":713,"name":"일반","isSystem":true}]
+        """;
+
     [Fact]
     public void 등록한_여러_주_일정을_같은_ID로_조회하고_수정_삭제한다()
     {
@@ -28,6 +33,8 @@ public sealed class CalendarCrudTests : BunitContext
 
             switch (method, path)
             {
+                case ("GET", TypesPath):
+                    return Json(Types);
                 case ("GET", listPath):
                     return Json($"[{stored}]");
                 case ("GET", eventPath):
@@ -38,6 +45,7 @@ public sealed class CalendarCrudTests : BunitContext
                     using (var document = JsonDocument.Parse(body))
                     {
                         var payload = document.RootElement;
+                        Assert.Equal(5, payload.GetProperty("eventTypeId").GetInt64());
                         Assert.Equal("2026-02-14", payload.GetProperty("startDate").GetString());
                         Assert.Equal("2026-02-16", payload.GetProperty("endDate").GetString());
                         Assert.Equal("#3B82F6", payload.GetProperty("color").GetString());
@@ -58,12 +66,14 @@ public sealed class CalendarCrudTests : BunitContext
                     throw new InvalidOperationException($"Unexpected {method} {path}");
             }
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new DateOnly(2026, 2, 14)));
+        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 14)));
 
         var cut = Render<MonthCalendar>();
         void Click(string label) => cut.FindAll("button").Single(button => button.TextContent.Trim() == label).Click();
 
         Click("일정 추가");
+        Assert.Equal("713", cut.Find("option[selected]").GetAttribute("value"));
+        cut.Find("select").Change("5");
         Assert.All(cut.FindAll("input[type=date]"), date => Assert.Equal("2026-02-14", date.GetAttribute("value")));
         Assert.Empty(cut.FindAll("input[type=time]"));
         cut.Find("input[maxlength]").Change("가족 여행");
@@ -78,6 +88,7 @@ public sealed class CalendarCrudTests : BunitContext
         cut.FindAll(".event-chip")[0].Click();
         Assert.Contains("여행 설명", cut.Find("dl").TextContent);
         Click("수정");
+        Assert.Equal("5", cut.Find("option[selected]").GetAttribute("value"));
         Assert.Equal("가족 여행", cut.Find("input[maxlength]").GetAttribute("value"));
         cut.Find("input[maxlength]").Change("취소할 변경");
         Click("취소");
@@ -101,8 +112,8 @@ public sealed class CalendarCrudTests : BunitContext
         Click("삭제 확인");
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".event-panel, .event-chip")));
         Assert.Equal(
-            [("GET", listPath), ("POST", listPath), ("GET", listPath), ("GET", eventPath),
-             ("GET", eventPath), ("PUT", eventPath), ("GET", listPath), ("GET", eventPath),
+            [("GET", listPath), ("GET", TypesPath), ("POST", listPath), ("GET", listPath), ("GET", eventPath),
+             ("GET", TypesPath), ("GET", eventPath), ("GET", TypesPath), ("PUT", eventPath), ("GET", listPath), ("GET", eventPath),
              ("DELETE", eventPath), ("DELETE", eventPath), ("GET", listPath)],
             requests);
     }
@@ -114,7 +125,7 @@ public sealed class CalendarCrudTests : BunitContext
         using var http = new HttpClient(new CalendarHttpHandler(async (request, token) =>
         {
             if (request.Method == HttpMethod.Get)
-                return Json("[]");
+                return Json(request.RequestUri!.AbsolutePath == TypesPath ? Types : "[]");
 
             Assert.Equal(HttpMethod.Post, request.Method);
             postCount++;
@@ -124,7 +135,7 @@ public sealed class CalendarCrudTests : BunitContext
             Assert.Equal("08:00:00", payload.GetProperty("endTime").GetString());
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new DateOnly(2026, 2, 14)));
+        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 14)));
 
         var cut = Render<MonthCalendar>();
         cut.FindAll("button").Single(button => button.TextContent.Trim() == "일정 추가").Click();

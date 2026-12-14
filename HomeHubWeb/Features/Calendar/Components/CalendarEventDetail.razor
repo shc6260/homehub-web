@@ -22,6 +22,8 @@
         <dt>종료 시간</dt>
         <dd>@Item.EndTime?.ToString("HH:mm:ss")</dd>
     }
+    <dt>일정 유형</dt>
+    <dd>@(Item.EventTypeName ?? "—")</dd>
     <dt>색상</dt>
     <dd>@(Item.Color ?? "—")</dd>
 </dl>

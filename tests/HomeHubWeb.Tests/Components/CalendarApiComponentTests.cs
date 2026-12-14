@@ -31,7 +31,7 @@ public sealed class CalendarApiComponentTests : BunitContext
                     """)
             });
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new DateOnly(2026, 2, 10)));
+        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 10)));
         var cut = Render<MonthCalendar>();
 
         Assert.Contains("불러오는 중", cut.Find("[role=status]").TextContent);

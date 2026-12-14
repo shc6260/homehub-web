@@ -41,11 +41,25 @@
             <ValidationMessage For="() => Draft.EndTime" />
         }
         <label>
+            일정 유형
+            <InputSelect @bind-Value="Draft.EventTypeId" disabled="@(EventTypes.Count == 0)">
+                <option value="">일정 유형 선택</option>
+                @foreach (var item in EventTypes)
+                {
+                    <option value="@item.Id">@item.Name</option>
+                }
+            </InputSelect>
+        </label>
+        @if (!Busy && EventTypes.Count == 0)
+        {
+            <button type="button" @onclick="OnReloadEventTypes">일정 유형 다시 불러오기</button>
+        }
+        <label>
             색상
             <InputText @bind-Value="Draft.Color" placeholder="#3B82F6" />
         </label>
         <div class="editor-actions">
-            <button type="submit">저장</button>
+            <button type="submit" disabled="@(EventTypes.Count == 0)">저장</button>
             <button type="button" @onclick="OnCancel">취소</button>
         </div>
     </fieldset>
@@ -53,6 +67,8 @@
 
 @code {
     [Parameter, EditorRequired] public CalendarEventDraft Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<EventTypeModel> EventTypes { get; set; } = [];
+    [Parameter] public EventCallback OnReloadEventTypes { get; set; }
     [Parameter] public bool IsEditing { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }

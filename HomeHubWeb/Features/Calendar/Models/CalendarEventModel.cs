@@ -8,4 +8,9 @@ public sealed record CalendarEventModel(
     TimeOnly? StartTime)
 {
     public long Id { get; init; }
+    public long? EventTypeId { get; init; }
+    public string? EventTypeName { get; init; }
+    public string? EventTypeColor { get; init; }
+
+    public string? DisplayColor => string.IsNullOrWhiteSpace(Color) ? EventTypeColor : Color;
 }

@@ -26,19 +26,20 @@ public sealed partial class CalendarViewModel
     public partial string? EventError { get; private set; }
 
     [RelayCommand]
-    private void AddEvent()
+    private Task AddEventAsync()
     {
-        if (IsEventBusy)
-            return;
+        if (IsEventBusy || IsEventTypeManagerOpen)
+            return Task.CompletedTask;
 
         ClearEventPanel();
         Draft = new CalendarEventDraft { StartDate = SelectedDate, EndDate = SelectedDate };
+        return LoadEditorEventTypesAsync();
     }
 
     [RelayCommand]
     private Task OpenEventAsync(long id)
     {
-        if (IsEventBusy || id <= 0)
+        if (IsEventBusy || IsEventTypeManagerOpen || id <= 0)
             return Task.CompletedTask;
 
         ClearEventPanel();
@@ -51,10 +52,10 @@ public sealed partial class CalendarViewModel
     }
 
     [RelayCommand]
-    private void EditEvent()
+    private Task EditEventAsync()
     {
-        if (IsEventBusy || EventDetails is not { } item)
-            return;
+        if (IsEventBusy || IsEventTypeManagerOpen || EventDetails is not { } item)
+            return Task.CompletedTask;
 
         EventError = null;
         IsConfirmingDelete = false;
@@ -67,8 +68,32 @@ public sealed partial class CalendarViewModel
             StartTime = item.StartTime,
             EndTime = item.EndTime,
             IsAllDay = item.IsAllDay,
-            Color = item.Color
+            Color = item.Color,
+            EventTypeId = item.EventTypeId
         };
+        return LoadEditorEventTypesAsync();
+    }
+
+    [RelayCommand]
+    private Task LoadEditorEventTypesAsync()
+    {
+        if (IsEventBusy || Draft is not { } draft)
+            return Task.CompletedTask;
+
+        return RunEventRequestAsync(async token =>
+        {
+            await LoadEventTypesAsync(token);
+            if (EventDetails is null && draft.EventTypeId is null)
+            {
+                draft.EventTypeId = EventTypes.FirstOrDefault(item => item.IsSystem && item.Name == "일반")?.Id;
+            }
+
+            if (!EventTypes.Any(item => item.Id == draft.EventTypeId))
+            {
+                draft.EventTypeId = null;
+                EventError = EventTypes.Count == 0 ? "등록된 일정 유형이 없습니다." : "일정 유형을 선택하세요.";
+            }
+        }, "일정 유형을 불러오지 못했습니다.");
     }
 
     [RelayCommand]
@@ -86,6 +111,12 @@ public sealed partial class CalendarViewModel
     {
         if (IsEventBusy || Draft is not { } draft)
             return Task.CompletedTask;
+
+        if (!EventTypes.Any(item => item.Id == draft.EventTypeId))
+        {
+            EventError = "목록에서 일정 유형을 선택하세요.";
+            return Task.CompletedTask;
+        }
 
         var input = draft.ToInput();
         var id = EventDetails?.Id;

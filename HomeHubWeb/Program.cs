@@ -15,6 +15,7 @@ builder.Services.AddScoped(_ => new HttpClient
     BaseAddress = new Uri(appBase, apiBase.TrimEnd('/') + "/")
 });
 builder.Services.AddScoped<ICalendarEventService, CalendarApiService>();
+builder.Services.AddScoped<EventTypeApiService>();
 builder.Services.AddTransient<CalendarViewModel>();
 
 await builder.Build().RunAsync();

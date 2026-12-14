@@ -9,6 +9,7 @@ public partial class MonthCalendar
     protected override void DisposeCore()
     {
         ViewModel.CancelEventRequest();
+        ViewModel.CancelEventTypeRequest();
         ViewModel.CancelLoading();
     }
 

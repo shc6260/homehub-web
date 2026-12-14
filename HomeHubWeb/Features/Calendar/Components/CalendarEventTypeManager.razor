@@ -1,0 +1,109 @@
+@using HomeHubWeb.Features.Calendar.ViewModels
+@using Microsoft.AspNetCore.Components.Forms
+
+<dialog open aria-modal="true" aria-labelledby="event-type-heading" @onkeydown="HandleKey">
+    <header>
+        <h2 id="event-type-heading">일정 유형 관리</h2>
+        <button type="button" autofocus disabled="@ViewModel.IsEventTypeBusy" @onclick="() => ViewModel.CloseEventTypeManagerCommand.Execute(null)">닫기</button>
+    </header>
+
+    @if (ViewModel.IsEventTypeBusy)
+    {
+        <p role="status">일정 유형을 처리하는 중입니다.</p>
+    }
+    @if (ViewModel.EventTypeError is { } error)
+    {
+        <p role="alert">@error</p>
+    }
+    @if (ViewModel.EventTypeDraft is { } draft)
+    {
+        <EditForm @key="draft" Model="draft" OnValidSubmit="Save">
+            <DataAnnotationsValidator />
+            <fieldset disabled="@ViewModel.IsEventTypeBusy">
+                <label>
+                    이름
+                    <InputText @bind-Value="draft.Name" maxlength="100" />
+                </label>
+                <ValidationMessage For="() => draft.Name" />
+                <label>
+                    색상
+                    <InputText @bind-Value="draft.Color" maxlength="20" placeholder="#3B82F6" />
+                </label>
+                <label>
+                    색상 선택
+                    <input type="color" value="@(HexColor(draft.Color) ?? "#3B82F6")"
+                           @oninput="args => draft.Color = args.Value?.ToString()" />
+                </label>
+                <ValidationMessage For="() => draft.Color" />
+                <div class="actions">
+                    <button type="submit">저장</button>
+                    <button type="button" @onclick="() => ViewModel.CancelEventTypeEditCommand.Execute(null)">취소</button>
+                </div>
+            </fieldset>
+        </EditForm>
+    }
+    else if (ViewModel.EventTypeToDelete is not null)
+    {
+        <div class="confirmation" role="group" aria-labelledby="event-type-delete-message">
+            <p id="event-type-delete-message">해당 일정 유형을 삭제하시겠습니까? 이 유형으로 등록된 기존 일정은 삭제되지 않으며 일반 유형으로 변경됩니다.</p>
+            <div class="actions">
+                <button type="button" disabled="@ViewModel.IsEventTypeBusy"
+                        @onclick="() => ViewModel.DeleteEventTypeCommand.ExecuteAsync(null)">삭제 확인</button>
+                <button type="button" disabled="@ViewModel.IsEventTypeBusy"
+                        @onclick="() => ViewModel.CancelEventTypeEditCommand.Execute(null)">삭제 취소</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <ul>
+            @foreach (var item in ViewModel.EventTypes)
+            {
+                <li @key="item.Id">
+                    <span>
+                        <strong>@item.Name</strong>
+                        @if (HexColor(item.Color) is { } color)
+                        {
+                            <span class="swatch" style="background-color:@color" aria-hidden="true"></span>
+                        }
+                        <span class="color">@(item.Color ?? "색상 없음")</span>
+                    </span>
+                    @if (item.IsSystem)
+                    {
+                        <span>시스템 유형</span>
+                    }
+                    else
+                    {
+                        <div class="actions">
+                            <button type="button" disabled="@ViewModel.IsEventTypeBusy"
+                                    @onclick="() => ViewModel.EditEventTypeCommand.Execute(item)">수정</button>
+                            <button type="button" disabled="@ViewModel.IsEventTypeBusy"
+                                    @onclick="() => ViewModel.ConfirmEventTypeDeleteCommand.Execute(item)">삭제</button>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+        @if (!ViewModel.IsEventTypeBusy && ViewModel.EventTypes.Count == 0 && ViewModel.EventTypeError is not null)
+        {
+            <button type="button" @onclick="() => ViewModel.ReloadEventTypesCommand.ExecuteAsync(null)">다시 시도</button>
+        }
+        <button type="button" disabled="@ViewModel.IsEventTypeBusy"
+                @onclick="() => ViewModel.EditEventTypeCommand.Execute(null)">신규 유형 추가</button>
+    }
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public CalendarViewModel ViewModel { get; set; } = default!;
+
+    private Task Save() => ViewModel.SaveEventTypeCommand.ExecuteAsync(null);
+
+    private void HandleKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            ViewModel.CloseEventTypeManagerCommand.Execute(null);
+    }
+
+    private static string? HexColor(string? color) =>
+        color is { Length: 7 } && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit) ? color : null;
+}

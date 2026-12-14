@@ -20,6 +20,7 @@ public sealed class CalendarEventDraft : IValidatableObject
     public TimeOnly? StartTime { get; set; }
     public TimeOnly? EndTime { get; set; }
     public string? Color { get; set; }
+    public long? EventTypeId { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -44,5 +45,5 @@ public sealed class CalendarEventDraft : IValidatableObject
     internal CalendarEventInput ToInput() => new(
         Title.Trim(), Description, StartDate!.Value, EndDate!.Value,
         IsAllDay ? null : StartTime, IsAllDay ? null : EndTime, IsAllDay,
-        string.IsNullOrWhiteSpace(Color) ? null : Color.Trim());
+        string.IsNullOrWhiteSpace(Color) ? null : Color.Trim()) { EventTypeId = EventTypeId };
 }

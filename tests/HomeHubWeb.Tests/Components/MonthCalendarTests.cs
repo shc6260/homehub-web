@@ -8,11 +8,12 @@ namespace HomeHubWeb.Tests.Components;
 
 public sealed class MonthCalendarTests : BunitContext
 {
+    private static readonly HttpClient Http = new();
     private readonly CalendarViewModel model;
 
     public MonthCalendarTests()
     {
-        model = new CalendarViewModel(new MockCalendarEventService(new DateOnly(2026, 2, 10)), new DateOnly(2026, 2, 10));
+        model = new CalendarViewModel(new MockCalendarEventService(new DateOnly(2026, 2, 10)), new EventTypeApiService(Http), new DateOnly(2026, 2, 10));
         Services.AddSingleton(model);
     }
 

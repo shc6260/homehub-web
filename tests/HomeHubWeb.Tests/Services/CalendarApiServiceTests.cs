@@ -17,7 +17,7 @@ public sealed class CalendarApiServiceTests
             requests.Add(request.RequestUri!);
             return Task.FromResult(new HttpResponseMessage { Content = new StringContent("[]") });
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        var model = new CalendarViewModel(new CalendarApiService(http), new DateOnly(2026, 2, 10));
+        var model = new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 10));
         await model.InitializeAsync();
         await model.SelectDateCommand.ExecuteAsync(new DateOnly(2026, 2, 28));
         await model.NextMonthCommand.ExecuteAsync(null);

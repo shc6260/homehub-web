@@ -19,7 +19,12 @@ public sealed class CalendarApiService(HttpClient httpClient) : ICalendarEventSe
 
         return events.Select(item => new CalendarEventModel(
             item.Title, item.StartDate, item.EndDate, item.Color,
-            item.IsAllDay ? null : item.StartTime) { Id = item.Id }).ToArray();
+            item.IsAllDay ? null : item.StartTime) {
+                Id = item.Id,
+                EventTypeId = item.EventTypeId,
+                EventTypeName = item.EventTypeName,
+                EventTypeColor = item.EventTypeColor
+            }).ToArray();
     }
 
     public async Task<CalendarEventDetails> GetEventAsync(long id, CancellationToken cancellationToken) =>
@@ -54,4 +59,7 @@ public sealed class CalendarApiService(HttpClient httpClient) : ICalendarEventSe
 [JsonSerializable(typeof(CalendarEventDetails[]))]
 [JsonSerializable(typeof(CalendarEventDetails))]
 [JsonSerializable(typeof(CalendarEventInput))]
+[JsonSerializable(typeof(EventTypeModel[]))]
+[JsonSerializable(typeof(EventTypeInput))]
+[JsonSerializable(typeof(string))]
 internal sealed partial class CalendarApiJsonContext : JsonSerializerContext;
