@@ -42,3 +42,27 @@ button {
 }
 button:hover:not(:disabled) { background: #eef2ed; }
 button:disabled { opacity: .58; cursor: default; }
+
+.settings { align-items: flex-start; }
+.import-source { min-width: 0; }
+.import-source-input { display: flex; align-items: stretch; gap: 4px; margin-top: 4px; }
+.import-source-input input { min-width: 0; }
+.import-source-input button { min-width: 44px; min-height: 44px; }
+.import-source ul {
+    margin: 4px 0 0;
+    padding: 0;
+    max-height: 12rem;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+.import-source li {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+.import-source li:hover, .import-source li[aria-selected="true"] { background: #eef2ed; }

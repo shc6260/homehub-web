@@ -42,7 +42,7 @@ public sealed class CalendarScheduleImportTests : BunitContext
                     return Json("[]");
                 case Sources:
                     sourceLoads++;
-                    return Json("""[{"id":51,"name":"내 근무표"}]""");
+                    return Json("""[{"id":51,"name":"내 근무표"},{"id":52,"name":"배우자 근무표"}]""");
                 case Extraction:
                     Assert.Equal(HttpMethod.Post, request.Method);
                     var multipart = Assert.IsAssignableFrom<MultipartFormDataContent>(request.Content);
@@ -81,7 +81,14 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Assert.StartsWith("data:image/png;base64,", page.Find("dialog img").GetAttribute("src"));
         Click(page, "분석 시작");
         Assert.Empty(page.FindAll("dialog img"));
-        SetSettings(page, "내 근무표");
+        page.Find("dialog .settings select").Change("72");
+        page.Find("button[aria-label='반영 대상 목록']").Click();
+        Assert.Equal(2, page.FindAll("[role=option]").Count);
+        page.Find("#schedule-import-source").Input("내 ");
+        Assert.Equal("내 근무표", page.Find("[role=option]").TextContent);
+        page.Find("[role=option]").Click();
+        Assert.Equal("내 근무표", page.Find("#schedule-import-source").GetAttribute("value"));
+        Assert.Equal("false", page.Find("#schedule-import-source").GetAttribute("aria-expanded"));
         Assert.Contains("기존 반영 대상", page.Find("dialog").TextContent);
         page.Find("[aria-label='12/15 날짜']").Change("2027-01-02");
         page.Find("[aria-label='12/15 일정 제목']").Input("야간 근무");
@@ -92,11 +99,13 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Assert.Contains("기존 휴무일 일정", page.Find("table").TextContent);
         Assert.Contains("종료일 2027-01-03", page.Find("table").TextContent);
         Assert.Contains("기존 일정 삭제 1건", page.Find(".summary").TextContent);
-        page.Find("input[list]").Input("가족 근무표");
+        page.Find("#schedule-import-source").Input("  가족 근무표  ");
+        Assert.Empty(page.FindAll("[role=option]"));
         Assert.Contains("신규 반영 대상", page.Find("dialog").TextContent);
         Assert.True(Button(page, "최종 반영").HasAttribute("disabled"));
         Click(page, "미리보기");
         Assert.Equal("내 근무표", requests[0]["importSourceName"]!.GetValue<string>());
+        Assert.Equal("가족 근무표", requests[1]["importSourceName"]!.GetValue<string>());
         Assert.Equal(0, applies);
         Click(page, "최종 반영");
         Assert.Contains("신규 일정 1건", page.Find(".confirmation").TextContent);
@@ -230,7 +239,7 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Task? previous = null;
         await page.InvokeAsync(() => { previous = model.CompareScheduleImportCommand.ExecuteAsync(null); });
         Assert.Equal(ScheduleImportOperation.Comparing, model.ImportOperation);
-        page.Find("input[list]").Input("최신 근무표");
+        page.Find("#schedule-import-source").Input("최신 근무표");
         Click(page, "미리보기");
         pending.SetResult(Json($$"""{"importSourceName":"내 근무표","rows":[],"counts":{{Counts}},"previewToken":"stale"}"""));
         await previous!;
@@ -284,7 +293,7 @@ public sealed class CalendarScheduleImportTests : BunitContext
     private static void SetSettings(IRenderedComponent<MonthCalendar> page, string source)
     {
         page.Find("dialog .settings select").Change("72");
-        page.Find("input[list]").Input(source);
+        page.Find("#schedule-import-source").Input(source);
     }
 
     private static string Plan(string source, JsonArray rows, int number) => $$"""

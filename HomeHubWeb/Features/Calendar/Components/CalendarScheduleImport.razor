@@ -88,18 +88,37 @@
                         }
                     </select>
                 </label>
-                <label>
-                    AI 반영 대상
-                    <input list="schedule-import-sources" maxlength="100" value="@ViewModel.ImportSourceName"
-                           @oninput="e => ViewModel.ImportSourceName = Value(e)"
-                           placeholder="예: 내 근무표" disabled="@(!ViewModel.ImportOptionsLoaded)" />
-                    <datalist id="schedule-import-sources">
-                        @foreach (var source in ViewModel.ImportSources)
+                <div class="import-source">
+                    <label for="schedule-import-source">AI 반영 대상</label>
+                    <div class="import-source-input">
+                        <input id="schedule-import-source" role="combobox" aria-autocomplete="list"
+                               aria-expanded="@SourceListOpen.ToString().ToLowerInvariant()" aria-controls="schedule-import-sources"
+                               aria-activedescendant="@ActiveSourceOptionId" autocomplete="off" maxlength="100"
+                               value="@ViewModel.ImportSourceName" placeholder="예: 내 근무표"
+                               disabled="@(!ViewModel.ImportOptionsLoaded)" @oninput="ChangeSource"
+                               @onchange="e => ViewModel.ImportSourceName = Value(e).Trim()" @onkeydown="NavigateSources" />
+                        <button type="button" aria-label="반영 대상 목록" aria-controls="schedule-import-sources"
+                                aria-expanded="@SourceListOpen.ToString().ToLowerInvariant()"
+                                disabled="@(!ViewModel.ImportOptionsLoaded)" @onclick="ToggleSourceList">
+                            <span aria-hidden="true">▾</span>
+                        </button>
+                    </div>
+                    <ul id="schedule-import-sources" role="listbox" aria-label="반영 대상 목록" hidden="@(!SourceListOpen)">
+                        @if (SourceListOpen)
                         {
-                            <option value="@source.Name"></option>
+                            @foreach (var source in matchingSources)
+                            {
+                                <li id="@SourceOptionId(source.Id)" @key="source.Id" role="option"
+                                    aria-selected="@(source.Id == activeSourceId ? "true" : "false")"
+                                    @onclick="() => SelectSource(source)">@source.Name</li>
+                            }
                         }
-                    </datalist>
-                </label>
+                    </ul>
+                    @if (SourceListOpen && matchingSources.Length == 0)
+                    {
+                        <span role="status">일치하는 반영 대상이 없습니다.</span>
+                    }
+                </div>
             </div>
             @if (ViewModel.ImportOptionsLoaded && !string.IsNullOrWhiteSpace(ViewModel.ImportSourceName))
             {
@@ -255,7 +274,7 @@
         {
             <div class="actions">
                 <button type="button" disabled="@(ViewModel.ImportOperation is not null || !ViewModel.ImportOptionsLoaded)"
-                        @onclick="() => ViewModel.CompareScheduleImportCommand.ExecuteAsync(null)">미리보기</button>
+                        @onclick="CompareImport">미리보기</button>
                 <button type="button" disabled="@(!ViewModel.CanApplyImport)"
                         @onclick="() => ViewModel.ConfirmScheduleImportCommand.Execute(null)">최종 반영</button>
                 <button type="button" disabled="@IsApplying" @onclick="RemoveImage">이미지 다시 선택</button>
@@ -274,6 +293,10 @@
     private int imageInputKey;
     private ScheduleImage? previewImage;
     private string? imagePreview;
+    private bool SourceListOpen { get; set; }
+    private ImportSource[] matchingSources = [];
+    private long? activeSourceId;
+    private string? ActiveSourceOptionId => SourceListOpen && activeSourceId is long id ? SourceOptionId(id) : null;
     private bool HasEditor => ViewModel.Extraction?.Status is ExtractionStatus.SUCCESS or ExtractionStatus.PARTIAL;
     private bool IsApplying => ViewModel.ImportOperation == ScheduleImportOperation.Applying;
     private bool WillCreateSource => ViewModel.ImportPreview?.WillCreateImportSource ??
@@ -320,6 +343,7 @@
 
     private void RemoveImage()
     {
+        CloseSourceList();
         ViewModel.RemoveImportImageCommand.Execute(null);
         imageInputKey++;
     }
@@ -328,9 +352,78 @@
 
     private void HandleKey(KeyboardEventArgs args)
     {
-        if (args.Key == "Escape")
+        if (args.Key != "Escape")
+            return;
+
+        if (SourceListOpen)
+            CloseSourceList();
+        else
             Close();
     }
+
+    private void ToggleSourceList()
+    {
+        if (SourceListOpen)
+            CloseSourceList();
+        else
+            ShowSources("");
+    }
+
+    private void ChangeSource(ChangeEventArgs args)
+    {
+        ViewModel.ImportSourceName = Value(args);
+        ShowSources(ViewModel.ImportSourceName.Trim());
+    }
+
+    private void ShowSources(string query)
+    {
+        matchingSources = ViewModel.ImportSources
+            .Where(source => source.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        activeSourceId = null;
+        SourceListOpen = true;
+    }
+
+    private void NavigateSources(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter" && SourceListOpen && activeSourceId is long id)
+        {
+            SelectSource(matchingSources.First(source => source.Id == id));
+        }
+        else if (args.Key is "ArrowDown" or "ArrowUp")
+        {
+            if (!SourceListOpen)
+                ShowSources("");
+
+            if (matchingSources.Length == 0)
+                return;
+
+            var current = Array.FindIndex(matchingSources, source => source.Id == activeSourceId);
+            var next = args.Key == "ArrowDown"
+                ? Math.Min(current + 1, matchingSources.Length - 1)
+                : current < 0 ? matchingSources.Length - 1 : Math.Max(current - 1, 0);
+            activeSourceId = matchingSources[next].Id;
+        }
+    }
+
+    private void SelectSource(ImportSource source)
+    {
+        ViewModel.ImportSourceName = source.Name.Trim();
+        CloseSourceList();
+    }
+
+    private void CloseSourceList()
+    {
+        SourceListOpen = false;
+        activeSourceId = null;
+    }
+
+    private Task CompareImport()
+    {
+        CloseSourceList();
+        return ViewModel.CompareScheduleImportCommand.ExecuteAsync(null);
+    }
+
+    private static string SourceOptionId(long id) => $"schedule-import-source-{id}";
 
     private void ChangeYear(ChangeEventArgs args)
     {
