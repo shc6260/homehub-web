@@ -15,26 +15,26 @@ public sealed class ScheduleImportApiService(HttpClient httpClient)
         var file = new ByteArrayContent(image.Bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue(image.MediaType);
         form.Add(file, "image", image.Name);
-        using var response = await httpClient.PostAsync("api/ai/schedule-extraction", form, token);
+        using var response = await httpClient.PostAsync("ai/schedule-extraction", form, token);
         return await ReadAsync(response, CalendarApiJsonContext.Default.ScheduleExtraction, token);
     }
 
     public async Task<ImportSource[]> GetSourcesAsync(CancellationToken token)
     {
-        using var response = await httpClient.GetAsync("api/import-sources", token);
+        using var response = await httpClient.GetAsync("import-sources", token);
         return await ReadAsync(response, CalendarApiJsonContext.Default.ImportSourceArray, token);
     }
 
     public async Task<ScheduleImportPreview> PreviewAsync(ScheduleImportRequest request, CancellationToken token)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/schedule-imports/preview", request,
+        using var response = await httpClient.PostAsJsonAsync("schedule-imports/preview", request,
             CalendarApiJsonContext.Default.ScheduleImportRequest, token);
         return await ReadAsync(response, CalendarApiJsonContext.Default.ScheduleImportPreview, token);
     }
 
     public async Task<ScheduleImportResult> ApplyAsync(ApplyScheduleImportRequest request, CancellationToken token)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/schedule-imports/apply", request,
+        using var response = await httpClient.PostAsJsonAsync("schedule-imports/apply", request,
             CalendarApiJsonContext.Default.ApplyScheduleImportRequest, token);
         return await ReadAsync(response, CalendarApiJsonContext.Default.ScheduleImportResult, token);
     }
