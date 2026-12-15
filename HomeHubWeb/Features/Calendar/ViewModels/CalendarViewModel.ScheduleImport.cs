@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -90,8 +89,20 @@ public sealed partial class CalendarViewModel
             await stream.CopyToAsync(buffer, token);
             token.ThrowIfCancellationRequested();
             var bytes = buffer.ToArray();
-            var mediaType = DetectImageType(bytes);
-            if (mediaType is null || !string.Equals(file.ContentType, mediaType, StringComparison.OrdinalIgnoreCase))
+            var mediaType = Path.GetExtension(file.Name).ToLowerInvariant() switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => file.ContentType.ToLowerInvariant() switch
+                {
+                    "image/jpeg" or "image/jpg" => "image/jpeg",
+                    "image/png" => "image/png",
+                    "image/webp" => "image/webp",
+                    _ => null
+                }
+            };
+            if (mediaType is null)
             {
                 ImportError = "PNG, JPEG 또는 정지 WebP 이미지가 필요합니다.";
                 return;
@@ -380,22 +391,4 @@ public sealed partial class CalendarViewModel
         year is >= 1 and <= 9999 && month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month)
             ? new DateOnly(year, month, day) : null;
 
-    private static string? DetectImageType(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length >= 33 && bytes.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) &&
-            bytes[12..16].SequenceEqual("IHDR"u8) && bytes[^8..^4].SequenceEqual("IEND"u8))
-            return "image/png";
-
-        if (bytes.Length >= 11 && bytes.StartsWith(new byte[] { 255, 216, 255 }) &&
-            bytes.EndsWith(new byte[] { 255, 217 }))
-            return "image/jpeg";
-
-        if (bytes.Length >= 20 && bytes.StartsWith("RIFF"u8) && bytes[8..12].SequenceEqual("WEBP"u8) &&
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..8]) == bytes.Length - 8 &&
-            (bytes[12..16].SequenceEqual("VP8 "u8) || bytes[12..16].SequenceEqual("VP8L"u8) ||
-             (bytes[12..16].SequenceEqual("VP8X"u8) && bytes.Length >= 30 && (bytes[20] & 2) == 0)))
-            return "image/webp";
-
-        return null;
-    }
 }
