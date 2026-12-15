@@ -9,7 +9,7 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 var appBase = new Uri(builder.HostEnvironment.BaseAddress);
-var apiBase = builder.Configuration["CalendarApi:BaseAddress"] ?? "/";
+var apiBase = builder.Configuration["CalendarApi:BaseAddress"] ?? "/api/";
 builder.Services.AddScoped(_ => new HttpClient
 {
     BaseAddress = new Uri(appBase, apiBase.TrimEnd('/') + "/")
