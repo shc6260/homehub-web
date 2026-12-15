@@ -7,7 +7,7 @@ namespace HomeHubWeb.Features.Calendar.Services;
 
 public sealed class EventTypeApiService(HttpClient httpClient)
 {
-    private const string TypesPath = "api/event-types";
+    private const string TypesPath = "event-types";
 
     public async Task<IReadOnlyList<EventTypeModel>> GetEventTypesAsync(CancellationToken token) =>
         await httpClient.GetFromJsonAsync(
