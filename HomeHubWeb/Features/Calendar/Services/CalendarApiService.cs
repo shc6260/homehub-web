@@ -7,7 +7,7 @@ namespace HomeHubWeb.Features.Calendar.Services;
 
 public sealed class CalendarApiService(HttpClient httpClient) : ICalendarEventService
 {
-    private const string EventsPath = "api/calendar-events";
+    private const string EventsPath = "calendar-events";
 
     public async Task<IReadOnlyList<CalendarEventModel>> GetEventsAsync(DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
     {
