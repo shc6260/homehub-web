@@ -76,7 +76,7 @@
                 <button class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null)"
                     @onclick="() => ExecuteCommandAsync(ViewModel.OpenEventTypeManagerCommand)">일정 유형 관리</button>
                 <button class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null || ViewModel.ImportOperation is not null)"
-                    @onclick="() => ExecuteCommand(ViewModel.OpenScheduleImportCommand)">AI 일정 등록</button>
+                    @onclick="() => ExecuteCommand(ViewModel.OpenScheduleImportCommand)">근무표 이미지 등록</button>
                 <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.GoToTodayCommand)">오늘</button>
                 <div class="month-nav">
                     <button class="button icon-button" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.PreviousMonthCommand)">‹</button>

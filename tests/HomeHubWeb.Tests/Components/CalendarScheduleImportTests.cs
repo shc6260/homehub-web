@@ -278,7 +278,7 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http),
             new ScheduleImportApiService(http), new DateOnly(2026, 12, 15)));
         var page = Render<MonthCalendar>();
-        page.FindAll("button").Single(button => button.TextContent.Trim() == "AI 일정 등록").Click();
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "근무표 이미지 등록").Click();
         return page;
     }
 
