@@ -65,7 +65,7 @@ public sealed class CalendarCrudTests : BunitContext
                 default:
                     throw new InvalidOperationException($"Unexpected {method} {path}");
             }
-        })) { BaseAddress = new Uri("https://calendar.example/") };
+        })) { BaseAddress = new Uri("https://calendar.example/api/") };
         Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 14)));
 
         var cut = Render<MonthCalendar>();
@@ -134,7 +134,7 @@ public sealed class CalendarCrudTests : BunitContext
             Assert.Equal("22:00:00", payload.GetProperty("startTime").GetString());
             Assert.Equal("08:00:00", payload.GetProperty("endTime").GetString());
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
-        })) { BaseAddress = new Uri("https://calendar.example/") };
+        })) { BaseAddress = new Uri("https://calendar.example/api/") };
         Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 14)));
 
         var cut = Render<MonthCalendar>();
