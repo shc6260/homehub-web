@@ -78,7 +78,10 @@ public sealed class CalendarScheduleImportTests : BunitContext
 
         var page = Open(http);
         Upload(page);
-        Assert.StartsWith("data:image/png;base64,", page.Find("dialog img").GetAttribute("src"));
+        var thumbnail = page.Find("dialog img");
+        Assert.StartsWith("data:image/png;base64,", thumbnail.GetAttribute("src"));
+        Assert.Equal("160", thumbnail.GetAttribute("width"));
+        Assert.Equal("96", thumbnail.GetAttribute("height"));
         Click(page, "분석 시작");
         Assert.Empty(page.FindAll("dialog img"));
         page.Find("dialog .settings select").Change("72");

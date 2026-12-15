@@ -21,6 +21,7 @@ fieldset, .drop-zone { margin: 12px 0; border: 1px solid var(--line); border-rad
     display: block;
     max-width: min(100%, 160px);
     max-height: 96px;
+    object-position: left center;
     object-fit: contain;
 }
 label { display: grid; gap: 4px; }
