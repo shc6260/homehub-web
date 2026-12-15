@@ -192,12 +192,12 @@ public sealed class CalendarScheduleImportTests : BunitContext
             var path => Options(path)
         }));
         var page = Open(http);
-        page.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("invalid", "work.png", contentType: "image/png"));
+        page.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("invalid", "work.txt", contentType: "text/plain"));
         Assert.Contains("정지 WebP", page.Find("[role=alert]").TextContent);
         Assert.True(Button(page, "분석 시작").HasAttribute("disabled"));
         Assert.Equal(0, analyses);
 
-        Upload(page);
+        page.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(Png, "work.png", contentType: "application/octet-stream"));
         Click(page, "분석 시작");
         Assert.Contains("이미지 분석 실패", page.Find("dialog").TextContent);
         Assert.Contains("이미지 일부가 잘렸습니다", page.Find("dialog").TextContent);
