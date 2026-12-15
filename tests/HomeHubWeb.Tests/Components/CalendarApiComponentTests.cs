@@ -30,7 +30,7 @@ public sealed class CalendarApiComponentTests : BunitContext
                     [{"title":"API 가족 여행","startDate":"2026-02-14","endDate":"2026-02-16","isAllDay":true,"color":"#3B82F6"}]
                     """)
             });
-        })) { BaseAddress = new Uri("https://calendar.example/") };
+        })) { BaseAddress = new Uri("https://calendar.example/api/") };
         Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 10)));
         var cut = Render<MonthCalendar>();
 
