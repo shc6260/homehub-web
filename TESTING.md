@@ -52,13 +52,13 @@ HomeHub API 프로젝트에서 기존 User Secrets 또는 서버 측 환경 변�
 dotnet run --project ../HomeHub/src/HomeHub.Api --launch-profile http
 ```
 
-VS Code에서 `HomeHubWeb (Chrome, HTTP)`로 F5를 실행하거나, 터미널에서 `dotnet run --project HomeHubWeb --launch-profile http`를 실행한다. 웹은 `http://localhost:5113`에서 열리고, 개발용 설정은 캘린더 요청을 `http://localhost:5158`로 보낸다.
+VS Code에서 `HomeHubWeb (Chrome, HTTP)`로 F5를 실행하거나, 터미널에서 `dotnet run --project HomeHubWeb --launch-profile http`를 실행한다. 웹은 `http://localhost:5113`에서 열리고, 개발용 설정은 캘린더 요청을 `http://localhost:5158/api/`로 보낸다.
 
 백엔드의 개발 환경 CORS 정책은 웹 출처 `http://localhost:5113`에서 오는 GET, POST, PUT, DELETE 요청과 `Content-Type` 헤더를 허용한다. 기존 API 프로세스가 실행 중이면 이 변경이 적용되도록 다시 빌드해 시작한다.
 
 ### 홈서버와 환경별 주소
 
-운영에서는 기존 HTTPS Caddy 사이트의 API 업스트림으로 브라우저의 `/api/calendar-events` 요청을 전달한다. 해당 경로를 SPA의 `index.html` 폴백보다 먼저 처리한다. 운영 기본 주소 `/`를 사용하면 브라우저에서 페이지와 API의 스킴, 호스트, 포트가 일치한다. Caddy와 업스트림 사이의 연결은 기존 배포 구성을 따른다.
+운영에서는 기존 HTTPS Caddy 사이트의 API 업스트림으로 브라우저의 `/api/calendar-events` 요청을 전달한다. 해당 경로를 SPA의 `index.html` 폴백보다 먼저 처리한다. 운영 기본 주소 `/api/`를 사용하고 서비스 요청 경로에는 `api/` 또는 선행 `/`를 넣지 않으면 브라우저에서 페이지와 API의 스킴, 호스트, 포트가 일치한다. Caddy와 업스트림 사이의 연결은 기존 배포 구성을 따른다.
 
 배포 환경에 따라 주소를 바꿔야 하면 Blazor가 선택한 환경의 공개 `wwwroot/appsettings.{Environment}.json`에서 `CalendarApi:BaseAddress`를 덮어쓴다. 설정에는 브라우저에서 접근할 공개 API 주소만 넣는다. PostgreSQL 연결 문자열과 자격 증명은 API 서버에서 관리한다.
 
