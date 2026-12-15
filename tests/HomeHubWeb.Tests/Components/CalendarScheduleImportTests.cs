@@ -309,5 +309,5 @@ public sealed class CalendarScheduleImportTests : BunitContext
         new(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
 
     private static HttpClient CreateClient(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) =>
-        new(new CalendarHttpHandler(send)) { BaseAddress = new Uri("https://calendar.example/") };
+        new(new CalendarHttpHandler(send)) { BaseAddress = new Uri("https://calendar.example/api/") };
 }
