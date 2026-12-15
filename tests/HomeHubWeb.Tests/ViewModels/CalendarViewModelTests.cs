@@ -111,7 +111,7 @@ public sealed class CalendarViewModelTests
     public async Task 연속_월_이동에서_늦게_완료된_이전_요청은_화면을_덮어쓰지_않는다()
     {
         var service = new PendingEventService();
-        var model = new CalendarViewModel(service, new EventTypeApiService(Http), 기준일);
+        var model = new CalendarViewModel(service, new EventTypeApiService(Http), new ScheduleImportApiService(Http), 기준일);
         var initial = model.InitializeAsync();
         var march = model.NextMonthCommand.ExecuteAsync(null);
         var april = model.NextMonthCommand.ExecuteAsync(null);
@@ -154,7 +154,7 @@ public sealed class CalendarViewModelTests
 
     private static async Task<CalendarViewModel> 모델(DateOnly today)
     {
-        var model = new CalendarViewModel(new MockCalendarEventService(today), new EventTypeApiService(Http), today);
+        var model = new CalendarViewModel(new MockCalendarEventService(today), new EventTypeApiService(Http), new ScheduleImportApiService(Http), today);
         await model.InitializeAsync();
         return model;
     }

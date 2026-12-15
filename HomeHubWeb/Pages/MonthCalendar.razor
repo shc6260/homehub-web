@@ -58,13 +58,25 @@
             <CalendarEventTypeManager ViewModel="ViewModel" />
         </div>
     }
-    <section class="calendar" aria-label="월간 캘린더" inert="@ViewModel.IsEventTypeManagerOpen">
+    @if (ViewModel.IsScheduleImportOpen)
+    {
+        <div class="event-type-overlay">
+            <CalendarScheduleImport ViewModel="ViewModel" />
+        </div>
+    }
+    @if (ViewModel.ImportNotice is { } notice)
+    {
+        <p role="status">@notice</p>
+    }
+    <section class="calendar" aria-label="월간 캘린더" inert="@(ViewModel.IsEventTypeManagerOpen || ViewModel.IsScheduleImportOpen)">
         <header class="calendar-header">
             <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
             <div class="calendar-actions">
                 <button class="button" disabled="@ViewModel.IsEventBusy" @onclick="() => ExecuteCommandAsync(ViewModel.AddEventCommand)">일정 추가</button>
                 <button class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null)"
                     @onclick="() => ExecuteCommandAsync(ViewModel.OpenEventTypeManagerCommand)">일정 유형 관리</button>
+                <button class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null || ViewModel.ImportOperation is not null)"
+                    @onclick="() => ExecuteCommand(ViewModel.OpenScheduleImportCommand)">AI 일정 등록</button>
                 <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.GoToTodayCommand)">오늘</button>
                 <div class="month-nav">
                     <button class="button icon-button" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.PreviousMonthCommand)">‹</button>

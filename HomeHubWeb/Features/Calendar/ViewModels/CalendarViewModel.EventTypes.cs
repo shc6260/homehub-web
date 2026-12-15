@@ -34,7 +34,7 @@ public sealed partial class CalendarViewModel
     [RelayCommand]
     private Task OpenEventTypeManagerAsync()
     {
-        if (IsEventTypeManagerOpen || IsEventBusy || Draft is not null)
+        if (IsEventTypeManagerOpen || IsScheduleImportOpen || IsEventBusy || Draft is not null)
             return Task.CompletedTask;
 
         ClearEventPanel();

@@ -10,6 +10,7 @@ public partial class MonthCalendar
     {
         ViewModel.CancelEventRequest();
         ViewModel.CancelEventTypeRequest();
+        ViewModel.CancelScheduleImportRequest();
         ViewModel.CancelLoading();
     }
 

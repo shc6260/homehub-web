@@ -28,7 +28,7 @@ public sealed partial class CalendarViewModel
     [RelayCommand]
     private Task AddEventAsync()
     {
-        if (IsEventBusy || IsEventTypeManagerOpen)
+        if (IsEventBusy || IsScheduleImportOpen || IsEventTypeManagerOpen)
             return Task.CompletedTask;
 
         ClearEventPanel();
@@ -39,7 +39,7 @@ public sealed partial class CalendarViewModel
     [RelayCommand]
     private Task OpenEventAsync(long id)
     {
-        if (IsEventBusy || IsEventTypeManagerOpen || id <= 0)
+        if (IsEventBusy || IsScheduleImportOpen || IsEventTypeManagerOpen || id <= 0)
             return Task.CompletedTask;
 
         ClearEventPanel();
@@ -54,7 +54,7 @@ public sealed partial class CalendarViewModel
     [RelayCommand]
     private Task EditEventAsync()
     {
-        if (IsEventBusy || IsEventTypeManagerOpen || EventDetails is not { } item)
+        if (IsEventBusy || IsScheduleImportOpen || IsEventTypeManagerOpen || EventDetails is not { } item)
             return Task.CompletedTask;
 
         EventError = null;

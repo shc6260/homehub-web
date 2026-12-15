@@ -140,7 +140,7 @@ public sealed class CalendarEventTypeTests : BunitContext
 
     private CalendarViewModel Register(HttpClient http)
     {
-        var model = new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 14));
+        var model = new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 14));
         Services.AddSingleton(model);
         return model;
     }

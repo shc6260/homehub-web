@@ -66,7 +66,7 @@ public sealed class CalendarCrudTests : BunitContext
                     throw new InvalidOperationException($"Unexpected {method} {path}");
             }
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 14)));
+        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 14)));
 
         var cut = Render<MonthCalendar>();
         void Click(string label) => cut.FindAll("button").Single(button => button.TextContent.Trim() == label).Click();
@@ -135,7 +135,7 @@ public sealed class CalendarCrudTests : BunitContext
             Assert.Equal("08:00:00", payload.GetProperty("endTime").GetString());
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 14)));
+        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 14)));
 
         var cut = Render<MonthCalendar>();
         cut.FindAll("button").Single(button => button.TextContent.Trim() == "일정 추가").Click();

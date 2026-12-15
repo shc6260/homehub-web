@@ -31,14 +31,17 @@ public sealed class CalendarApiComponentTests : BunitContext
                     """)
             });
         })) { BaseAddress = new Uri("https://calendar.example/") };
-        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new DateOnly(2026, 2, 10)));
+        Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http), new ScheduleImportApiService(http), new DateOnly(2026, 2, 10)));
         var cut = Render<MonthCalendar>();
 
         Assert.Contains("불러오는 중", cut.Find("[role=status]").TextContent);
         pending.SetResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
-        cut.WaitForAssertion(() => Assert.Contains("불러오지 못했습니다", cut.Find("[role=alert]").TextContent));
-        Assert.Empty(cut.FindAll("[role=status], .event-chip"));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("불러오지 못했습니다", cut.Find("[role=alert]").TextContent);
+            Assert.Empty(cut.FindAll("[role=status], .event-chip"));
+        });
 
         await cut.FindAll("button").Single(button => button.TextContent == "다시 시도").ClickAsync(new());
 

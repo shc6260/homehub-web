@@ -16,6 +16,7 @@ builder.Services.AddScoped(_ => new HttpClient
 });
 builder.Services.AddScoped<ICalendarEventService, CalendarApiService>();
 builder.Services.AddScoped<EventTypeApiService>();
+builder.Services.AddScoped<ScheduleImportApiService>();
 builder.Services.AddTransient<CalendarViewModel>();
 
 await builder.Build().RunAsync();

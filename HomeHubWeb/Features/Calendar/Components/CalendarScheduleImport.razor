@@ -1,0 +1,380 @@
+@using System.Globalization
+@using HomeHubWeb.Features.Calendar.Models
+@using HomeHubWeb.Features.Calendar.ViewModels
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<dialog open aria-modal="true" aria-labelledby="schedule-import-heading" @ref="dialog" @onkeydown="HandleKey">
+    <header>
+        <h2 id="schedule-import-heading">@(HasEditor ? "AI 일정 반영" : "AI 일정 등록")</h2>
+        <button type="button" disabled="@IsApplying" @onclick="Close">닫기</button>
+    </header>
+
+    @if (ViewModel.ImportOperation is { } operation)
+    {
+        <p role="status">@OperationText(operation)</p>
+    }
+    @if (ViewModel.ImportError is { } error)
+    {
+        <p role="alert">@error</p>
+    }
+    @if (ViewModel.Extraction is { } analysis)
+    {
+        @if (analysis.Status is ExtractionStatus.PARTIAL or ExtractionStatus.FAILED)
+        {
+            <p class="warning" role="alert">
+                @(analysis.Status == ExtractionStatus.PARTIAL ? "일부 날짜 분석 실패" : "이미지 분석 실패")
+                @analysis.ErrorMessage
+            </p>
+        }
+        @if (analysis.Warnings.Length > 0)
+        {
+            <ul class="warning" aria-label="분석 경고">
+                @foreach (var warning in analysis.Warnings)
+                {
+                    <li>@warning</li>
+                }
+            </ul>
+        }
+    }
+
+    @if (!HasEditor)
+    {
+        @if (ViewModel.Extraction?.Status == ExtractionStatus.FAILED)
+        {
+            <p>선명한 이미지 또는 근무표 전체가 포함된 스크린샷을 다시 등록하세요.</p>
+        }
+        <div class="drop-zone" data-image-drop tabindex="0" aria-label="근무표 이미지 등록 영역">
+            <label>
+                근무표 이미지
+                <InputFile @key="imageInputKey" OnChange="SelectImage" accept="image/png,image/jpeg,image/webp" />
+            </label>
+            <p>여기로 파일을 끌어오거나 이미지를 붙여넣으세요. PNG, JPEG, 정지 WebP · 최대 10 MiB</p>
+            @if (ViewModel.ImportImage is not null)
+            {
+                <img src="@imagePreview" alt="선택한 근무표 이미지 미리보기" />
+            }
+        </div>
+        <div class="actions">
+            <button type="button" disabled="@(ViewModel.ImportImage is null || ViewModel.ImportOperation is not null)"
+                    @onclick="() => ViewModel.AnalyzeImportImageCommand.ExecuteAsync(null)">분석 시작</button>
+            <button type="button" disabled="@(ViewModel.ImportImage is null && ViewModel.ImportOperation != ScheduleImportOperation.ReadingImage)"
+                    @onclick="RemoveImage">이미지 제거</button>
+            @if (ViewModel.ImportOperation == ScheduleImportOperation.Analyzing)
+            {
+                <button type="button" @onclick="() => ViewModel.CancelImportAnalysisCommand.Execute(null)">분석 취소</button>
+            }
+            <button type="button" @onclick="Close">취소</button>
+        </div>
+    }
+    else
+    {
+        <fieldset disabled="@(IsApplying || ViewModel.IsConfirmingImport)">
+            <legend>공통 설정</legend>
+            <div class="settings">
+                <label>
+                    적용 연도
+                    <input type="number" min="1" max="9999" value="@ViewModel.ImportYear" @onchange="ChangeYear" />
+                </label>
+                <label>
+                    일정 유형
+                    <select value="@ViewModel.ImportEventTypeId" @onchange="ChangeType" disabled="@(!ViewModel.ImportOptionsLoaded)">
+                        <option value="">일정 유형 선택</option>
+                        @foreach (var item in ViewModel.EventTypes)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    AI 반영 대상
+                    <input list="schedule-import-sources" maxlength="100" value="@ViewModel.ImportSourceName"
+                           @oninput="e => ViewModel.ImportSourceName = Value(e)"
+                           placeholder="예: 내 근무표" disabled="@(!ViewModel.ImportOptionsLoaded)" />
+                    <datalist id="schedule-import-sources">
+                        @foreach (var source in ViewModel.ImportSources)
+                        {
+                            <option value="@source.Name"></option>
+                        }
+                    </datalist>
+                </label>
+            </div>
+            @if (ViewModel.ImportOptionsLoaded && !string.IsNullOrWhiteSpace(ViewModel.ImportSourceName))
+            {
+                <p>@(WillCreateSource ? "최종 반영 시 신규 반영 대상을 생성합니다." : "기존 반영 대상을 사용합니다.")</p>
+            }
+            @if (!ViewModel.ImportOptionsLoaded && ViewModel.ImportOperation is null)
+            {
+                <button type="button" @onclick="() => ViewModel.ReloadImportOptionsCommand.ExecuteAsync(null)">설정 목록 다시 불러오기</button>
+            }
+        </fieldset>
+        <p>표의 날짜와 요일을 확인하세요. 연도를 넘는 날짜는 개별 수정할 수 있습니다.</p>
+        @if (ViewModel.Extraction?.Status == ExtractionStatus.PARTIAL)
+        {
+            <p>확인이 필요한 날짜는 근무 상태를 직접 수정한 후 반영 여부를 선택하세요.</p>
+        }
+        <fieldset class="schedule-list" disabled="@(IsApplying || ViewModel.IsConfirmingImport)">
+            <legend>일정 편집 및 비교</legend>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">반영</th>
+                            <th scope="col">날짜 및 요일</th>
+                            <th scope="col">일정 제목</th>
+                            <th scope="col">시작 시간</th>
+                            <th scope="col">종료 시간</th>
+                            <th scope="col">분석 상태</th>
+                            <th scope="col">기존 일정</th>
+                            <th scope="col">반영 예정</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < ViewModel.ImportSchedules.Count; i++)
+                        {
+                            var index = i;
+                            var row = ViewModel.ImportSchedules[index];
+                            var comparison = row.Include && row.Date is { } date ? GetComparison(date) : null;
+                            var dateLabel = $"{row.Original.Month}/{row.Original.Day}";
+                            <tr class="@(row.Original.WorkStatus == WorkStatus.UNCERTAIN ? "uncertain" : null)">
+                                <td>
+                                    <input type="checkbox" aria-label="@($"{dateLabel} 반영")" checked="@row.Include"
+                                           disabled="@(row.WorkStatus == WorkStatus.UNCERTAIN)"
+                                           @onchange="e => ChangeRow(index, current => current with { Include = e.Value is true })" />
+                                </td>
+                                <td>
+                                    <input type="date" aria-label="@($"{dateLabel} 날짜")" value="@DateValue(row.Date)"
+                                           @onchange="e => ChangeRow(index, current => current with { Date = CalendarViewModel.ParseImportDate(Value(e)) })" />
+                                    @if (row.Date is { } actualDate)
+                                    {
+                                        <div>@DayName(actualDate.DayOfWeek)요일</div>
+                                    }
+                                    @if (row.Date?.DayOfWeek != row.Original.DayOfWeek)
+                                    {
+                                        <div class="warning">이미지의 요일 · @DayName(row.Original.DayOfWeek)</div>
+                                    }
+                                </td>
+                                <td>
+                                    <input aria-label="@($"{dateLabel} 일정 제목")" maxlength="200" value="@row.Title"
+                                           disabled="@(row.WorkStatus == WorkStatus.OFF)"
+                                           @oninput="e => ChangeRow(index, current => current with { Title = Value(e) })" />
+                                </td>
+                                <td>
+                                    <input type="time" aria-label="@($"{dateLabel} 시작 시간")" value="@TimeValue(row.StartTime)"
+                                           disabled="@(row.WorkStatus == WorkStatus.OFF)"
+                                           @onchange="e => ChangeRow(index, current => current with { StartTime = CalendarViewModel.ParseImportTime(Value(e)) })" />
+                                </td>
+                                <td>
+                                    <input type="time" aria-label="@($"{dateLabel} 종료 시간")" value="@TimeValue(row.EndTime)"
+                                           disabled="@(row.WorkStatus == WorkStatus.OFF)"
+                                           @onchange="e => ChangeRow(index, current => current with { EndTime = CalendarViewModel.ParseImportTime(Value(e)) })" />
+                                </td>
+                                <td>
+                                    @if (row.Original.WorkStatus == WorkStatus.UNCERTAIN)
+                                    {
+                                        <span class="warning">확인 필요</span>
+                                        <select aria-label="@($"{dateLabel} 근무 상태")" value="@row.WorkStatus.ToString()"
+                                                @onchange="e => ChangeWorkStatus(index, Value(e))">
+                                            <option value="UNCERTAIN">미확정</option>
+                                            <option value="WORK">근무</option>
+                                            <option value="OFF">근무 없음</option>
+                                        </select>
+                                    }
+                                    else
+                                    {
+                                        <span>@(row.WorkStatus == WorkStatus.WORK ? "근무" : "근무 없음")</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(row.Original.AttendanceCode))
+                                    {
+                                        <div>@row.Original.AttendanceCode</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (comparison is null || comparison.ExistingSchedules.Length == 0)
+                                    {
+                                        <span>—</span>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var item in comparison.ExistingSchedules)
+                                        {
+                                            <div>@item.Title · @ExistingTime(item)</div>
+                                        }
+                                    }
+                                </td>
+                                <td>
+                                    @if (comparison is not null)
+                                    {
+                                        <strong class="@(comparison.Action == ScheduleImportAction.CONFLICT ? "warning" : null)">@ActionText(comparison.Action)</strong>
+                                        @if (comparison.ProposedSchedule.WorkStatus == WorkStatus.WORK)
+                                        {
+                                            <div>@comparison.ProposedSchedule.Title · @comparison.ProposedSchedule.StartTime–@comparison.ProposedSchedule.EndTime</div>
+                                            @if (comparison.ProposedEndDate is { } endDate && endDate != comparison.Date)
+                                            {
+                                                <div>종료일 @DateValue(endDate)</div>
+                                            }
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span>@(row.Include ? "미리보기 필요" : "반영 제외")</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </fieldset>
+        <div class="summary" aria-label="반영 요약">
+            @if (ViewModel.ImportPreview is { } preview)
+            {
+                <p>신규 등록 @(preview.Counts.Inserted)건 · 기존 일정 변경 @(preview.Counts.Updated)건 · 기존 일정 삭제 @(preview.Counts.Deleted)건 · 변경 없음 @(preview.Counts.Unchanged)건 · 등록할 일정 없음 @(preview.Counts.None)건 · 반영 제외 @(ExcludedCount + preview.Counts.Skipped)건 · 충돌 @(preview.Counts.Conflicts)건</p>
+                @if (preview.Counts.Conflicts > 0)
+                {
+                    <p role="alert">충돌한 날짜를 반영에서 제외하거나 기존 일정을 확인한 뒤 다시 비교하세요.</p>
+                }
+            }
+            else
+            {
+                <p>반영 제외 @(ExcludedCount)건 · 최신 반영 건수를 보려면 미리보기를 실행하세요.</p>
+            }
+        </div>
+
+        @if (ViewModel.IsConfirmingImport && ViewModel.ImportPreview is { } confirmation)
+        {
+            <div class="confirmation" role="group" aria-labelledby="schedule-import-confirm">
+                <p id="schedule-import-confirm">신규 일정 @(confirmation.Counts.Inserted)건, 기존 일정 변경 @(confirmation.Counts.Updated)건, 기존 일정 삭제 @(confirmation.Counts.Deleted)건을 반영하시겠습니까?</p>
+                <button type="button" @onclick="() => ViewModel.ApplyScheduleImportCommand.ExecuteAsync(null)">반영 확인</button>
+                <button type="button" @onclick="() => ViewModel.CancelImportConfirmationCommand.Execute(null)">계속 편집</button>
+            </div>
+        }
+        else
+        {
+            <div class="actions">
+                <button type="button" disabled="@(ViewModel.ImportOperation is not null || !ViewModel.ImportOptionsLoaded)"
+                        @onclick="() => ViewModel.CompareScheduleImportCommand.ExecuteAsync(null)">미리보기</button>
+                <button type="button" disabled="@(!ViewModel.CanApplyImport)"
+                        @onclick="() => ViewModel.ConfirmScheduleImportCommand.Execute(null)">최종 반영</button>
+                <button type="button" disabled="@IsApplying" @onclick="RemoveImage">이미지 다시 선택</button>
+                <button type="button" disabled="@IsApplying" @onclick="Close">취소</button>
+            </div>
+        }
+    }
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public CalendarViewModel ViewModel { get; set; } = default!;
+
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+    private bool disposed;
+    private int imageInputKey;
+    private ScheduleImage? previewImage;
+    private string? imagePreview;
+    private bool HasEditor => ViewModel.Extraction?.Status is ExtractionStatus.SUCCESS or ExtractionStatus.PARTIAL;
+    private bool IsApplying => ViewModel.ImportOperation == ScheduleImportOperation.Applying;
+    private bool WillCreateSource => ViewModel.ImportPreview?.WillCreateImportSource ??
+        !ViewModel.ImportSources.Any(source => source.Name == ViewModel.ImportSourceName.Trim());
+    private int ExcludedCount => ViewModel.ImportSchedules.Count(row => !row.Include);
+    private Dictionary<DateOnly, ScheduleImportRow> comparisons = [];
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(previewImage, ViewModel.ImportImage))
+        {
+            previewImage = ViewModel.ImportImage;
+            imagePreview = previewImage is null ? null :
+                $"data:{previewImage.MediaType};base64,{Convert.ToBase64String(previewImage.Bytes)}";
+        }
+
+        comparisons = ViewModel.ImportPreview?.Rows.ToDictionary(row => row.Date) ?? [];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        var imported = await JS.InvokeAsync<IJSObjectReference>("import", "./js/schedule-import.js");
+        if (disposed)
+        {
+            await imported.DisposeAsync();
+            return;
+        }
+
+        module = imported;
+        await module.InvokeVoidAsync("connectImages", dialog);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        if (module is not null)
+            await module.DisposeAsync();
+    }
+
+    private Task SelectImage(InputFileChangeEventArgs args) => ViewModel.SelectImportImageAsync(args.File);
+
+    private void RemoveImage()
+    {
+        ViewModel.RemoveImportImageCommand.Execute(null);
+        imageInputKey++;
+    }
+
+    private void Close() => ViewModel.CloseScheduleImportCommand.Execute(null);
+
+    private void HandleKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            Close();
+    }
+
+    private void ChangeYear(ChangeEventArgs args)
+    {
+        if (int.TryParse(Value(args), NumberStyles.None, CultureInfo.InvariantCulture, out var year))
+            ViewModel.ChangeImportYear(year);
+    }
+
+    private void ChangeType(ChangeEventArgs args) =>
+        ViewModel.ImportEventTypeId = long.TryParse(Value(args), out var id) ? id : null;
+
+    private void ChangeRow(int index, Func<ImportScheduleDraft, ImportScheduleDraft> edit) =>
+        ViewModel.ChangeImportRow(index, edit(ViewModel.ImportSchedules[index]));
+
+    private void ChangeWorkStatus(int index, string value)
+    {
+        if (Enum.TryParse<WorkStatus>(value, out var status))
+            ChangeRow(index, current => current with { WorkStatus = status, Title = status == WorkStatus.WORK &&
+                string.IsNullOrWhiteSpace(current.Title) ? "근무" : current.Title });
+    }
+
+    private ScheduleImportRow? GetComparison(DateOnly date) => comparisons.GetValueOrDefault(date);
+    private static string Value(ChangeEventArgs args) => args.Value?.ToString() ?? "";
+    private static string? DateValue(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string? TimeValue(TimeOnly? time) => time is { } value ? CalendarViewModel.FormatImportTime(value) : null;
+    private static string DayName(DayOfWeek day) => "일월화수목금토"[(int)day].ToString();
+    private static string ExistingTime(ImportExistingEvent item) => item.IsAllDay ? "종일" :
+        $"{TimeValue(item.StartTime)}–{TimeValue(item.EndTime)}{(item.EndDate == item.StartDate ? "" : $" ({DateValue(item.EndDate)} 종료)")}";
+    private static string OperationText(ScheduleImportOperation operation) => operation switch
+    {
+        ScheduleImportOperation.ReadingImage => "이미지를 읽는 중입니다.",
+        ScheduleImportOperation.Analyzing => "근무표 이미지를 분석하는 중입니다.",
+        ScheduleImportOperation.LoadingOptions => "일정 유형과 반영 대상을 불러오는 중입니다.",
+        ScheduleImportOperation.Comparing => "기존 일정과 비교하는 중입니다.",
+        _ => "일정을 반영하는 중입니다."
+    };
+    private static string ActionText(ScheduleImportAction action) => action switch
+    {
+        ScheduleImportAction.INSERT => "신규 등록",
+        ScheduleImportAction.UPDATE => "기존 일정 변경",
+        ScheduleImportAction.DELETE => "기존 일정 삭제",
+        ScheduleImportAction.UNCHANGED => "변경 없음",
+        ScheduleImportAction.NONE => "등록할 일정 없음",
+        ScheduleImportAction.SKIP => "반영 제외",
+        ScheduleImportAction.CONFLICT => "사용자 확인 필요",
+        _ => "미리보기 필요"
+    };
+}

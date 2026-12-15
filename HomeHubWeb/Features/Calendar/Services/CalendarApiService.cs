@@ -62,4 +62,10 @@ public sealed class CalendarApiService(HttpClient httpClient) : ICalendarEventSe
 [JsonSerializable(typeof(EventTypeModel[]))]
 [JsonSerializable(typeof(EventTypeInput))]
 [JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(ScheduleExtraction))]
+[JsonSerializable(typeof(ImportSource[]))]
+[JsonSerializable(typeof(ScheduleImportRequest))]
+[JsonSerializable(typeof(ApplyScheduleImportRequest))]
+[JsonSerializable(typeof(ScheduleImportPreview))]
+[JsonSerializable(typeof(ScheduleImportResult))]
 internal sealed partial class CalendarApiJsonContext : JsonSerializerContext;

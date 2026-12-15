@@ -13,7 +13,7 @@ public sealed class MonthCalendarTests : BunitContext
 
     public MonthCalendarTests()
     {
-        model = new CalendarViewModel(new MockCalendarEventService(new DateOnly(2026, 2, 10)), new EventTypeApiService(Http), new DateOnly(2026, 2, 10));
+        model = new CalendarViewModel(new MockCalendarEventService(new DateOnly(2026, 2, 10)), new EventTypeApiService(Http), new ScheduleImportApiService(Http), new DateOnly(2026, 2, 10));
         Services.AddSingleton(model);
     }
 

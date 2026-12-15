@@ -10,19 +10,23 @@ public sealed partial class CalendarViewModel : ObservableObject
 {
     private readonly ICalendarEventService eventService;
     private readonly EventTypeApiService eventTypeService;
+    private readonly ScheduleImportApiService scheduleImportService;
     private CancellationTokenSource? currentRequest;
 
     #region Constructors
 
-    public CalendarViewModel(ICalendarEventService eventService, EventTypeApiService eventTypeService)
-        : this(eventService, eventTypeService, DateOnly.FromDateTime(DateTime.Now))
+    public CalendarViewModel(ICalendarEventService eventService, EventTypeApiService eventTypeService,
+        ScheduleImportApiService scheduleImportService)
+        : this(eventService, eventTypeService, scheduleImportService, DateOnly.FromDateTime(DateTime.Now))
     {
     }
 
-    internal CalendarViewModel(ICalendarEventService eventService, EventTypeApiService eventTypeService, DateOnly today)
+    internal CalendarViewModel(ICalendarEventService eventService, EventTypeApiService eventTypeService,
+        ScheduleImportApiService scheduleImportService, DateOnly today)
     {
         this.eventService = eventService;
         this.eventTypeService = eventTypeService;
+        this.scheduleImportService = scheduleImportService;
         Today = today;
         SelectedDate = today;
         Month = new DateOnly(today.Year, today.Month, 1);
