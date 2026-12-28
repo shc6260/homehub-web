@@ -61,6 +61,7 @@ public sealed class MonthCalendarTests : BunitContext
         var chips = cut.FindAll(".event-chip");
 
         Assert.Contains(chips, chip => chip.TextContent.Contains("택배 수령"));
+        Assert.Contains(cut.FindAll(".chip-time"), time => time.TextContent == "15:00–16:00");
         var tripSegments = chips.Where(chip => chip.TextContent.Trim() == "가족 여행");
         Assert.Equal(["grid-column:7 / span 1; grid-row:2", "grid-column:1 / span 2; grid-row:2"],
             tripSegments.Select(chip => chip.GetAttribute("style")));

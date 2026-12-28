@@ -53,7 +53,7 @@ public sealed class CalendarApiServiceTests
         Assert.Collection(events,
             trip => Assert.Equal(new CalendarEventModel("여행", new(2026, 2, 28), new(2026, 3, 2), null, null) { Id = 1 }, trip),
             appointment => Assert.Equal(new CalendarEventModel("예약", new(2026, 3, 2), new(2026, 3, 2), "#3B82F6",
-                TimeOnly.Parse("13:45:12.123456", CultureInfo.InvariantCulture)) { Id = 2 }, appointment));
+                TimeOnly.Parse("13:45:12.123456", CultureInfo.InvariantCulture)) { Id = 2, EndTime = new(14, 45) }, appointment));
     }
 }
 

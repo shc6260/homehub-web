@@ -72,6 +72,8 @@ public sealed class CalendarCrudTests : BunitContext
         void Click(string label) => cut.FindAll("button").Single(button => button.TextContent.Trim() == label).Click();
 
         Click("일정 추가");
+        Assert.NotNull(cut.Find("[role=dialog][aria-modal=true][aria-label='일정 추가'] form"));
+        Assert.True(cut.Find(".calendar").HasAttribute("inert"));
         Assert.Equal("713", cut.Find("option[selected]").GetAttribute("value"));
         cut.Find("select").Change("5");
         Assert.All(cut.FindAll("input[type=date]"), date => Assert.Equal("2026-02-14", date.GetAttribute("value")));
@@ -86,13 +88,13 @@ public sealed class CalendarCrudTests : BunitContext
         Assert.Empty(cut.FindAll("form"));
 
         cut.FindAll(".event-chip")[0].Click();
-        Assert.Contains("여행 설명", cut.Find("dl").TextContent);
+        Assert.Contains("여행 설명", cut.Find("[role=dialog][aria-modal=true] dl").TextContent);
         Click("수정");
         Assert.Equal("5", cut.Find("option[selected]").GetAttribute("value"));
         Assert.Equal("가족 여행", cut.Find("input[maxlength]").GetAttribute("value"));
         cut.Find("input[maxlength]").Change("취소할 변경");
         Click("취소");
-        Assert.Contains("가족 여행", cut.Find("dl").TextContent);
+        Assert.Contains("가족 여행", cut.Find("[role=dialog][aria-modal=true] dl").TextContent);
         Assert.All(cut.FindAll(".event-chip"), chip => Assert.Equal("가족 여행", chip.TextContent.Trim()));
         Click("닫기");
 
@@ -108,7 +110,7 @@ public sealed class CalendarCrudTests : BunitContext
         Assert.DoesNotContain(requests, request => request.Method == "DELETE");
         Click("삭제 확인");
         Assert.Contains("삭제하지 못했습니다", cut.Find("[role=alert]").TextContent);
-        Assert.Contains("수정한 여행", cut.Find("dl").TextContent);
+        Assert.Contains("수정한 여행", cut.Find("[role=dialog][aria-modal=true] dl").TextContent);
         Click("삭제 확인");
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".event-panel, .event-chip")));
         Assert.Equal(

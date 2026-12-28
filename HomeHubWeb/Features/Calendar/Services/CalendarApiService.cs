@@ -21,6 +21,7 @@ public sealed class CalendarApiService(HttpClient httpClient) : ICalendarEventSe
             item.Title, item.StartDate, item.EndDate, item.Color,
             item.IsAllDay ? null : item.StartTime) {
                 Id = item.Id,
+                EndTime = item.IsAllDay ? null : item.EndTime,
                 EventTypeId = item.EventTypeId,
                 EventTypeName = item.EventTypeName,
                 EventTypeColor = item.EventTypeColor

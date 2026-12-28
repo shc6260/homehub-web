@@ -7,12 +7,22 @@
 
 <PageTitle>우리 집 캘린더 · HomeHub</PageTitle>
 
+@{
+    var showEventPanel = ViewModel.Draft is not null || ViewModel.EventDetails is not null ||
+                         ViewModel.IsEventBusy || ViewModel.EventError is not null;
+    var panelTitle = (ViewModel.Draft, ViewModel.EventDetails) switch
+    {
+        (not null, null) => "일정 추가",
+        (not null, not null) => "일정 수정",
+        (null, not null) => "일정 상세",
+        _ => "일정"
+    };
+}
 <main class="calendar-page">
     <h1>우리 집 캘린더</h1>
-    @if (ViewModel.Draft is not null || ViewModel.EventDetails is not null ||
-         ViewModel.IsEventBusy || ViewModel.EventError is not null)
+    @if (showEventPanel)
     {
-        <section class="event-panel" aria-label="일정">
+        <section class="event-panel" role="dialog" aria-modal="true" aria-label="@panelTitle">
             @if (ViewModel.IsEventBusy)
             {
                 <p role="status">일정을 처리하는 중입니다.</p>
@@ -68,7 +78,7 @@
     {
         <p role="status">@notice</p>
     }
-    <section class="calendar" aria-label="월간 캘린더" inert="@(ViewModel.IsEventTypeManagerOpen || ViewModel.IsScheduleImportOpen)">
+    <section class="calendar" aria-label="월간 캘린더" inert="@(showEventPanel || ViewModel.IsEventTypeManagerOpen || ViewModel.IsScheduleImportOpen)">
         <header class="calendar-header">
             <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
             <div class="calendar-actions">
@@ -127,7 +137,7 @@
                          @onclick="() => ExecuteCommandAsync(ViewModel.OpenEventCommand, item.Id)">
                         @if (item.StartTime is { } time && item.StartDate.DayNumber >= week.Sunday)
                         {
-                            <span class="chip-time">@time.ToString("HH:mm")</span>
+                            <span class="chip-time">@time.ToString("HH:mm")@if (item.EndTime is { } end){<span>–@end.ToString("HH:mm")</span>}</span>
                         }
                         <span class="chip-title">@item.Title</span>
                     </button>

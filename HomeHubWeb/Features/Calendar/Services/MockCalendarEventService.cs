@@ -18,7 +18,7 @@ public sealed class MockCalendarEventService(DateOnly today) : ICalendarEventSer
         IReadOnlyList<CalendarEventModel> matches = events.Values
             .Where(item => item.StartDate <= endDate && item.EndDate >= startDate)
             .Select(item => new CalendarEventModel(item.Title, item.StartDate, item.EndDate,
-                item.Color, item.StartTime) { Id = item.Id })
+                item.Color, item.StartTime) { Id = item.Id, EndTime = item.EndTime })
             .ToArray();
         return Task.FromResult(matches);
     }
