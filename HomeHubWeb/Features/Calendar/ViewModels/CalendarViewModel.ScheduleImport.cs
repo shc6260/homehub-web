@@ -246,7 +246,7 @@ public sealed partial class CalendarViewModel
             try
             {
                 var sources = scheduleImportService.GetSourcesAsync(token);
-                await Task.WhenAll(LoadEventsAsync(), sources);
+                await Task.WhenAll(LoadEventsAsync(refreshUpcoming: true), sources);
                 token.ThrowIfCancellationRequested();
                 ImportSources = await sources;
             }

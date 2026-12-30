@@ -2,6 +2,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HomeHubWeb.Features.Calendar.Logic;
+using HomeHubWeb.Features.Calendar.Models;
 using HomeHubWeb.Features.Calendar.Services;
 
 namespace HomeHubWeb.Features.Calendar.ViewModels;
@@ -41,6 +42,8 @@ public sealed partial class CalendarViewModel : ObservableObject
     [ObservableProperty]
     public partial DateOnly Today { get; private set; }
 
+    public DateOnly? Tomorrow => Today < DateOnly.MaxValue ? Today.AddDays(1) : null;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PreviousMonthCommand))]
     [NotifyCanExecuteChangedFor(nameof(NextMonthCommand))]
@@ -51,6 +54,18 @@ public sealed partial class CalendarViewModel : ObservableObject
 
     [ObservableProperty]
     public partial IReadOnlyList<CalendarWeek> Weeks { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<CalendarEventModel> TodayEvents { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<CalendarEventModel> TomorrowEvents { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial DateOnly? UpcomingEventsDate { get; private set; }
+
+    [ObservableProperty]
+    public partial bool UpcomingEventsFailed { get; private set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
@@ -90,7 +105,9 @@ public sealed partial class CalendarViewModel : ObservableObject
     private Task GoToTodayAsync()
     {
         Today = DateOnly.FromDateTime(DateTime.Now);
-        return SelectDateAsync(Today);
+        var sameMonth = Month.Year == Today.Year && Month.Month == Today.Month;
+        var selection = SelectDateAsync(Today);
+        return sameMonth && UpcomingEventsDate != Today ? LoadEventsAsync() : selection;
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -109,12 +126,25 @@ public sealed partial class CalendarViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRetry), AllowConcurrentExecutions = true)]
     private Task RetryAsync() => LoadEventsAsync();
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RetryUpcomingAsync() => LoadEventsAsync(refreshUpcoming: true);
+
+    public IReadOnlyList<CalendarEventModel> GetEventsForDate(DateOnly date) =>
+        OrderDayEvents(Weeks.FirstOrDefault(week => date.DayNumber >= week.Sunday && date.DayNumber - week.Sunday < 7)
+            ?.Segments.Select(segment => segment.Event) ?? [], date);
+
+    private static IReadOnlyList<CalendarEventModel> OrderDayEvents(IEnumerable<CalendarEventModel> events, DateOnly date) =>
+        events.Where(item => item.StartDate <= date && date <= item.EndDate)
+            .OrderBy(item => item.StartTime).ToArray();
+
     #endregion
 
 
-    private async Task LoadEventsAsync()
+    private async Task LoadEventsAsync(bool refreshUpcoming = false)
     {
         var month = Month;
+        var today = Today;
+        var upcomingEnd = Tomorrow ?? today;
         var startDate = DateOnly.FromDayNumber(Math.Max(Weeks[0].Sunday, DateOnly.MinValue.DayNumber));
         var endDate = DateOnly.FromDayNumber(Math.Min(Weeks[^1].Sunday + 6, DateOnly.MaxValue.DayNumber));
 
@@ -125,12 +155,24 @@ public sealed partial class CalendarViewModel : ObservableObject
 
         LoadError = null;
         IsLoading = true;
+        if (refreshUpcoming)
+            UpcomingEventsDate = null;
+        var includesUpcoming = startDate <= today && upcomingEnd <= endDate;
+        if (includesUpcoming || UpcomingEventsDate != today)
+            UpcomingEventsFailed = false;
+        var upcomingLoad = !includesUpcoming && UpcomingEventsDate != today
+            ? LoadUpcomingEventsAsync(today, upcomingEnd, request)
+            : Task.CompletedTask;
 
         try
         {
             var events = await eventService.GetEventsAsync(startDate, endDate, request.Token);
             if (currentRequest == request)
+            {
                 Weeks = CalendarCalculator.BuildWeeks(month, events);
+                if (includesUpcoming && Today == today)
+                    SetUpcomingEvents(today, events);
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -139,15 +181,45 @@ public sealed partial class CalendarViewModel : ObservableObject
         catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException)
         {
             if (currentRequest == request)
+            {
                 LoadError = "일정을 불러오지 못했습니다.";
+                if (includesUpcoming && Today == today)
+                    UpcomingEventsFailed = true;
+            }
         }
         finally
         {
+            await upcomingLoad;
             if (currentRequest == request)
             {
                 currentRequest = null;
                 IsLoading = false;
             }
         }
+    }
+
+    private async Task LoadUpcomingEventsAsync(DateOnly today, DateOnly end, CancellationTokenSource request)
+    {
+        try
+        {
+            var events = await eventService.GetEventsAsync(today, end, request.Token);
+            if (currentRequest == request && Today == today)
+                SetUpcomingEvents(today, events);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException)
+        {
+            if (currentRequest == request && Today == today)
+                UpcomingEventsFailed = true;
+        }
+    }
+
+    private void SetUpcomingEvents(DateOnly today, IReadOnlyList<CalendarEventModel> events)
+    {
+        TodayEvents = OrderDayEvents(events, today);
+        TomorrowEvents = Tomorrow is { } tomorrow ? OrderDayEvents(events, tomorrow) : [];
+        UpcomingEventsDate = today;
     }
 }

@@ -26,6 +26,9 @@ public sealed class MonthCalendarTests : BunitContext
         var today = cut.Find("[aria-current='date']");
         Assert.Equal("2026년 2월 10일 화요일", today.GetAttribute("aria-label"));
         Assert.Equal("true", today.GetAttribute("aria-pressed"));
+        Assert.Empty(cut.FindAll(".date-agenda"));
+        Assert.Contains("택배 수령", cut.Find(".today-agenda").TextContent);
+        Assert.Contains("병원 예약", cut.Find(".tomorrow-agenda").TextContent);
     }
 
     [Fact]
@@ -35,6 +38,9 @@ public sealed class MonthCalendarTests : BunitContext
 
         cut.Find("button[aria-label='다음 달']").Click();
         Assert.Equal("2026년 3월", cut.Find("h2").TextContent);
+        Assert.Contains("택배 수령", cut.Find(".today-agenda").TextContent);
+        Assert.Contains("병원 예약", cut.Find(".tomorrow-agenda").TextContent);
+        Assert.Empty(cut.FindAll(".date-agenda"));
 
         cut.Find("button[aria-label='이전 달']").Click();
         Assert.Equal("2026년 2월", cut.Find("h2").TextContent);
@@ -51,6 +57,26 @@ public sealed class MonthCalendarTests : BunitContext
         Assert.Equal("true", cut.Find(target).GetAttribute("aria-pressed"));
         Assert.Equal("false", cut.Find("[aria-current='date']").GetAttribute("aria-pressed"));
         Assert.Equal(new DateOnly(2026, 2, 11), model.SelectedDate);
+        Assert.Contains("병원 예약", cut.Find(".date-agenda").TextContent);
+        Assert.Contains("택배 수령", cut.Find(".today-agenda").TextContent);
+    }
+
+    [Fact]
+    public void 날짜_상세를_닫으면_오늘로_돌아오고_오늘은_상세를_열지_않는다()
+    {
+        JSInterop.SetupVoid("homeHubCalendar.focus", "calendar-today-date").SetVoidResult();
+        var cut = Render<MonthCalendar>();
+
+        cut.Find("button[aria-label='다음 달']").Click();
+        cut.Find("[aria-label='2026년 3월 2일 월요일']").Click();
+        Assert.Contains("선택한 날짜에 일정이 없어요.", cut.Find(".date-agenda").TextContent);
+        cut.Find("button[aria-label='선택한 날짜 일정 닫기']").Click();
+
+        Assert.Equal("2026년 2월", cut.Find("h2").TextContent);
+        Assert.Equal("true", cut.Find("[aria-current='date']").GetAttribute("aria-pressed"));
+        cut.Find("[aria-current='date']").Click();
+        Assert.Empty(cut.FindAll(".date-agenda"));
+        Assert.Contains("택배 수령", cut.Find(".today-agenda").TextContent);
     }
 
     [Fact]

@@ -108,6 +108,18 @@ public sealed class CalendarViewModelTests
     }
 
     [Fact]
+    public async Task 표시_범위_밖인_다음_달의_내일_일정도_가져온다()
+    {
+        var saturday = new DateOnly(2026, 1, 31);
+        var model = await 모델(saturday);
+
+        Assert.Equal(new DateOnly(2026, 1, 1), model.Month);
+        Assert.Equal(saturday, model.UpcomingEventsDate);
+        Assert.Contains(model.TodayEvents, item => item.Title == "택배 수령");
+        Assert.Contains(model.TomorrowEvents, item => item.Title == "병원 예약");
+    }
+
+    [Fact]
     public async Task 연속_월_이동에서_늦게_완료된_이전_요청은_화면을_덮어쓰지_않는다()
     {
         var service = new PendingEventService();
@@ -116,20 +128,30 @@ public sealed class CalendarViewModelTests
         var march = model.NextMonthCommand.ExecuteAsync(null);
         var april = model.NextMonthCommand.ExecuteAsync(null);
 
-        Assert.True(service.Requests[0].Token.IsCancellationRequested);
-        Assert.True(service.Requests[1].Token.IsCancellationRequested);
+        var canceled = service.Requests.Where(request => request.Token.IsCancellationRequested).ToArray();
+        Assert.Equal(3, canceled.Length);
         Assert.True(model.IsLoading);
         Assert.Empty(model.Weeks.SelectMany(week => week.Segments));
 
         var overlap = new DateOnly(2026, 4, 1);
-        service.Requests[2].Response.SetResult([new("최신 일정", overlap, overlap, null, null)]);
+        var active = service.Requests.Where(request => !request.Token.IsCancellationRequested).ToArray();
+        Assert.Equal(2, active.Length);
+        var tomorrow = 기준일.AddDays(1);
+        Assert.Single(active, request => request.Start == 기준일 && request.End == tomorrow)
+            .Response.SetResult([new("오늘 일정", 기준일, 기준일, null, null),
+                new("내일 일정", tomorrow, tomorrow, null, null)]);
+        Assert.Single(active, request => request.Start < overlap && request.End > overlap)
+            .Response.SetResult([new("최신 일정", overlap, overlap, null, null)]);
         await april;
-        service.Requests[1].Response.SetResult([new("이전 일정", overlap, overlap, null, null)]);
-        service.Requests[0].Response.SetException(new HttpRequestException("오래된 요청 실패"));
+        foreach (var request in canceled.Skip(1))
+            request.Response.SetResult([new("이전 일정", 기준일, 기준일, null, null)]);
+        canceled[0].Response.SetException(new HttpRequestException("오래된 요청 실패"));
         await Task.WhenAll(initial, march);
 
         Assert.Equal(overlap, model.Month);
         Assert.Equal("최신 일정", Assert.Single(model.Weeks.SelectMany(week => week.Segments)).Event.Title);
+        Assert.Equal("오늘 일정", Assert.Single(model.TodayEvents).Title);
+        Assert.Equal("내일 일정", Assert.Single(model.TomorrowEvents).Title);
         Assert.False(model.IsLoading);
         Assert.Null(model.LoadError);
     }
@@ -141,13 +163,14 @@ public sealed class CalendarViewModelTests
         public Task UpdateEventAsync(long id, CalendarEventInput input, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task DeleteEventAsync(long id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public List<(CancellationToken Token, TaskCompletionSource<IReadOnlyList<CalendarEventModel>> Response)> Requests { get; } = [];
+        public List<(DateOnly Start, DateOnly End, CancellationToken Token,
+            TaskCompletionSource<IReadOnlyList<CalendarEventModel>> Response)> Requests { get; } = [];
 
         public Task<IReadOnlyList<CalendarEventModel>> GetEventsAsync(
             DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
         {
             var response = new TaskCompletionSource<IReadOnlyList<CalendarEventModel>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            Requests.Add((cancellationToken, response));
+            Requests.Add((startDate, endDate, cancellationToken, response));
             return response.Task;
         }
     }

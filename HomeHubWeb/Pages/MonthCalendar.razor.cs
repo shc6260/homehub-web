@@ -1,4 +1,5 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.Input;
 using HomeHubWeb.Features.Calendar.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -10,6 +11,9 @@ public partial class MonthCalendar
 {
     private static readonly string[] Weekdays = ["일", "월", "화", "수", "목", "금", "토"];
     private const string AddButtonId = "calendar-add-event";
+    private const string TodayDateId = "calendar-today-date";
+    private bool dateAgendaOpen;
+    private bool focusTodayAfterRender;
     private string? dialogTrigger;
     private string? renderedEventStage;
 
@@ -40,7 +44,47 @@ public partial class MonthCalendar
                 await JS.InvokeVoidAsync("homeHubCalendar.focus", trigger, AddButtonId);
             }
         }
+
+        if (focusTodayAfterRender)
+        {
+            focusTodayAfterRender = false;
+            await JS.InvokeVoidAsync("homeHubCalendar.focus", TodayDateId);
+        }
     }
+
+    private Task SelectDay(DateOnly date)
+    {
+        dateAgendaOpen = date != ViewModel.Today;
+        return ExecuteCommandAsync(ViewModel.SelectDateCommand, date);
+    }
+
+    private Task MoveMonth(IAsyncRelayCommand command)
+    {
+        dateAgendaOpen = false;
+        return ExecuteCommandAsync(command);
+    }
+
+    private Task GoToToday()
+    {
+        dateAgendaOpen = false;
+        return ExecuteCommandAsync(ViewModel.GoToTodayCommand);
+    }
+
+    private Task CloseDateAgenda()
+    {
+        focusTodayAfterRender = true;
+        return SelectDay(ViewModel.Today);
+    }
+
+    private Task HandleDateAgendaKey(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? CloseDateAgenda() : Task.CompletedTask;
+
+    private static string AgendaTime(CalendarEventModel item) => (item.StartTime, item.EndTime) switch
+    {
+        ({ } start, { } end) => $"{start.ToString("HH:mm")}–{end.ToString("HH:mm")}",
+        ({ } start, null) => start.ToString("HH:mm"),
+        _ => "종일"
+    };
 
     private Task OpenAddEvent()
     {

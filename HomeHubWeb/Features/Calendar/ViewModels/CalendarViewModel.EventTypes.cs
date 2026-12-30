@@ -158,7 +158,7 @@ public sealed partial class CalendarViewModel
                 ClearEventTypeEdit();
                 failure = "변경 사항은 저장되었지만 일정 유형 목록을 새로 불러오지 못했습니다.";
                 var reload = LoadEventTypesAsync(request.Token);
-                await Task.WhenAll(reload, refreshCalendar ? LoadEventsAsync() : Task.CompletedTask);
+                await Task.WhenAll(reload, refreshCalendar ? LoadEventsAsync(refreshUpcoming: true) : Task.CompletedTask);
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)

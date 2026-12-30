@@ -185,7 +185,7 @@ public sealed partial class CalendarViewModel
             if (refresh && !request.IsCancellationRequested)
             {
                 ClearEventPanel();
-                await LoadEventsAsync();
+                await LoadEventsAsync(refreshUpcoming: true);
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)

@@ -2,6 +2,7 @@
 @page "/calendar"
 @using HomeHubWeb.Common.Components
 @using HomeHubWeb.Features.Calendar.Components
+@using HomeHubWeb.Features.Calendar.Models
 @using HomeHubWeb.Features.Calendar.ViewModels
 @inherits ViewModelComponentBase<CalendarViewModel>
 
@@ -18,6 +19,9 @@
         (null, not null) => "일정 상세",
         _ => "일정"
     };
+    var showDateAgenda = dateAgendaOpen && ViewModel.SelectedDate != ViewModel.Today;
+    var selectedEvents = showDateAgenda ? ViewModel.GetEventsForDate(ViewModel.SelectedDate) : [];
+    var upcomingEventsLoaded = ViewModel.UpcomingEventsDate == ViewModel.Today;
 }
 <main class="calendar-page">
     @if (showEventPanel)
@@ -85,9 +89,9 @@
                 <h1>우리 집 캘린더</h1>
                 <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
                 <div class="month-nav" role="group" aria-label="월 이동">
-                    <button type="button" class="button month-arrow previous" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.PreviousMonthCommand)"></button>
-                    <button type="button" class="button month-arrow next" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.NextMonthCommand)"></button>
-                    <button type="button" class="button today-button" @onclick="() => ExecuteCommandAsync(ViewModel.GoToTodayCommand)">오늘</button>
+                    <button type="button" class="button month-arrow previous" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => MoveMonth(ViewModel.PreviousMonthCommand)"></button>
+                    <button type="button" class="button month-arrow next" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => MoveMonth(ViewModel.NextMonthCommand)"></button>
+                    <button type="button" class="button today-button" @onclick="GoToToday">오늘</button>
                 </div>
             </div>
             <div class="calendar-actions">
@@ -109,6 +113,8 @@
                 <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.RetryCommand)">다시 시도</button>
             </div>
         }
+        <div class="calendar-body @(showDateAgenda ? "has-date-agenda" : null)">
+        <div class="month-grid">
         <div class="weekdays" aria-hidden="true">
             @foreach (var name in Weekdays)
             {
@@ -125,10 +131,11 @@
                         continue;
 
                     var day = DateOnly.FromDayNumber(dayNumber);
-                    <button class="day-hit weekday-@column @(day.Month != ViewModel.Month.Month ? "outside" : "") @(day == ViewModel.Today ? "today" : "")"
+                    <button type="button" id="@(day == ViewModel.Today ? TodayDateId : null)"
+                            class="day-hit weekday-@column @(day.Month != ViewModel.Month.Month ? "outside" : "") @(day == ViewModel.Today ? "today" : "")"
                             style="grid-column:@(column + 1)" aria-label="@($"{day:yyyy년 M월 d일} {Weekdays[column]}요일")"
                             aria-current="@(day == ViewModel.Today ? "date" : null)" aria-pressed="@(day == ViewModel.SelectedDate ? "true" : "false")"
-                            @onclick="() => ExecuteCommandAsync(ViewModel.SelectDateCommand, day)">
+                            @onclick="() => SelectDay(day)">
                         <span>@day.Day</span>
                     </button>
                 }
@@ -151,5 +158,83 @@
                 }
             </div>
         }
+        </div>
+        @if (showDateAgenda)
+        {
+            <aside class="day-agenda date-agenda" aria-labelledby="selected-date-heading" @onkeydown="HandleDateAgendaKey">
+                <div class="date-agenda-header">
+                    <div>
+                        <p class="agenda-meta">선택한 날짜</p>
+                        <h3 id="selected-date-heading">@ViewModel.SelectedDate.ToString("M월 d일")</h3>
+                        @if (!ViewModel.IsLoading && ViewModel.LoadError is null)
+                        {
+                            <p class="agenda-meta">일정 @(selectedEvents.Count)개</p>
+                        }
+                    </div>
+                    <button type="button" class="button agenda-close" aria-label="선택한 날짜 일정 닫기" @onclick="CloseDateAgenda">닫기</button>
+                </div>
+                @if (!ViewModel.IsLoading && ViewModel.LoadError is null)
+                {
+                    @if (selectedEvents.Count > 0)
+                    {
+                        @AgendaEvents(selectedEvents, "selected")
+                    }
+                    else
+                    {
+                        <p class="agenda-message">선택한 날짜에 일정이 없어요.</p>
+                    }
+                }
+            </aside>
+        }
+        </div>
+        <div class="upcoming-agendas">
+            @UpcomingAgenda("오늘 일정", ViewModel.Today, ViewModel.TodayEvents, upcomingEventsLoaded, "today")
+            @if (ViewModel.Tomorrow is { } tomorrow)
+            {
+                @UpcomingAgenda("내일 일정", tomorrow, ViewModel.TomorrowEvents, upcomingEventsLoaded, "tomorrow")
+            }
+            @if (ViewModel.UpcomingEventsFailed && ViewModel.LoadError is null)
+            {
+                <div class="upcoming-agenda-error">
+                    <p class="agenda-message">오늘과 내일 일정을 불러오지 못했어요.</p>
+                    <button type="button" class="button agenda-close" @onclick="() => ExecuteCommandAsync(ViewModel.RetryUpcomingCommand)">다시 시도</button>
+                </div>
+            }
+        </div>
     </section>
 </main>
+
+@code {
+    private RenderFragment UpcomingAgenda(string title, DateOnly date, IReadOnlyList<CalendarEventModel> events,
+        bool loaded, string region) => @<section class="@($"day-agenda upcoming-agenda {region}-agenda")"
+            aria-labelledby="@($"calendar-{region}-agenda-heading")">
+        <div>
+            <h3 id="@($"calendar-{region}-agenda-heading")">@title</h3>
+            <p class="agenda-meta">@date.ToString("M월 d일")@(loaded ? $" · 일정 {events.Count}개" : "")</p>
+        </div>
+        @if (loaded && events.Count > 0)
+        {
+            @AgendaEvents(events, region)
+        }
+        else if (loaded && !ViewModel.UpcomingEventsFailed)
+        {
+            <p class="agenda-message">일정이 없어요.</p>
+        }
+    </section>;
+
+    private RenderFragment AgendaEvents(IReadOnlyList<CalendarEventModel> events, string region) => @<div class="agenda-events">
+        @foreach (var item in events)
+        {
+            var eventId = item.Id > 0 ? $"agenda-{region}-{item.Id}" : null;
+            <button type="button" id="@eventId" class="agenda-event @PaletteClass(item.DisplayColor)"
+                    style="@CustomColorStyle(item.DisplayColor)" disabled="@(ViewModel.IsEventBusy || eventId is null)"
+                    @onclick="() => OpenEvent(item.Id, eventId!)">
+                <span class="agenda-dot" aria-hidden="true"></span>
+                <span class="agenda-event-text">
+                    <span class="agenda-event-title">@item.Title</span>
+                    <span class="agenda-time">@AgendaTime(item)</span>
+                </span>
+            </button>
+        }
+    </div>;
+}
