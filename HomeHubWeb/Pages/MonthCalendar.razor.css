@@ -10,9 +10,13 @@
     --saturday: #3f668f;
     display: flex;
     flex-direction: column;
-    min-block-size: 100dvh;
+    /* Older tablet browsers may only support vh. */
+    min-height: 100vh;
+    min-height: 100dvh;
     max-inline-size: 1760px;
     margin: 0 auto;
+    padding: 10px 12px;
+    padding: clamp(10px, 1.8vh, 20px) clamp(12px, 1.8vw, 28px);
     padding: clamp(10px, 1.8dvh, 20px) clamp(12px, 1.8vw, 28px);
 }
 h1, h2 { margin: 0; line-height: 1.22; letter-spacing: -.025em; }
@@ -70,7 +74,9 @@ div.calendar-status { display: flex; align-items: center; gap: 10px; }
 .week {
     flex: 1 0 auto;
     grid-template-rows: 27px repeat(var(--event-rows), minmax(23px, auto)) minmax(5px, 1fr);
-    min-block-size: clamp(68px, 10dvh, 94px);
+    min-height: 68px;
+    min-height: clamp(68px, 10vh, 94px);
+    min-height: clamp(68px, 10dvh, 94px);
     border-top: 1px solid var(--line);
 }
 .day-hit { grid-row: 1 / -1; display: flex; align-items: flex-start; justify-content: flex-start; padding: 4px; min-width: 0; border-right: 1px solid var(--line); }
