@@ -8,10 +8,25 @@
 
 <dialog open aria-modal="true" aria-labelledby="schedule-import-heading" @ref="dialog" @onkeydown="HandleKey">
     <header>
-        <h2 id="schedule-import-heading">근무표 이미지 등록</h2>
-        <button type="button" disabled="@IsApplying" @onclick="Close">닫기</button>
+        <h2 id="schedule-import-heading" tabindex="-1">근무표 이미지 등록</h2>
+        <button type="button" disabled="@(IsApplying || discardAction is not null)" @onclick="RequestClose">닫기</button>
     </header>
 
+    @if (discardAction is { } pendingAction)
+    {
+        <div class="confirmation" role="group" aria-labelledby="discard-import-heading">
+            <h3 id="discard-import-heading" tabindex="-1">검토 내용을 버릴까요?</h3>
+            <p>이 근무표에서 확인하거나 수정한 내용과 미리보기가 사라집니다.</p>
+            <div class="actions">
+                <button type="button" @onclick="KeepReview">계속 검토</button>
+                <button type="button" @onclick="ConfirmDiscard">
+                    @(pendingAction == DiscardAction.ReplaceImage ? "버리고 이미지 다시 선택" : "버리고 닫기")
+                </button>
+            </div>
+        </div>
+    }
+
+    <div inert="@(discardAction is not null)">
     @if (ViewModel.ImportOperation is { } operation)
     {
         <p role="status">@OperationText(operation)</p>
@@ -66,11 +81,21 @@
             {
                 <button type="button" @onclick="() => ViewModel.CancelImportAnalysisCommand.Execute(null)">분석 취소</button>
             }
-            <button type="button" @onclick="Close">취소</button>
+            <button type="button" @onclick="RequestClose">취소</button>
         </div>
     }
     else
     {
+        @if (imagePreview is not null)
+        {
+            <details class="original-image">
+                <summary>근무표 원본 보기</summary>
+                <button type="button" aria-pressed="@originalSize" @onclick="() => originalSize = !originalSize">원본 크기로 보기</button>
+                <div class="original-image-scroll @(originalSize ? "original-size" : null)" tabindex="0" role="region" aria-label="근무표 원본 이미지">
+                    <img src="@imagePreview" alt="분석에 사용한 근무표 원본" />
+                </div>
+            </details>
+        }
         <fieldset disabled="@(IsApplying || ViewModel.IsConfirmingImport)">
             <legend>공통 설정</legend>
             <div class="settings">
@@ -157,7 +182,7 @@
                             var row = ViewModel.ImportSchedules[index];
                             var comparison = row.Include && row.Date is { } date ? GetComparison(date) : null;
                             var dateLabel = $"{row.Original.Month}/{row.Original.Day}";
-                            <tr class="@(row.Original.WorkStatus == WorkStatus.UNCERTAIN ? "uncertain" : null)">
+                            <tr class="@(row.WorkStatus == WorkStatus.UNCERTAIN ? "uncertain" : null)">
                                 <td>
                                     <input type="checkbox" aria-label="@($"{dateLabel} 반영")" checked="@row.Include"
                                            disabled="@(row.WorkStatus == WorkStatus.UNCERTAIN)"
@@ -191,19 +216,19 @@
                                            @onchange="e => ChangeRow(index, current => current with { EndTime = CalendarViewModel.ParseImportTime(Value(e)) })" />
                                 </td>
                                 <td>
-                                    @if (row.Original.WorkStatus == WorkStatus.UNCERTAIN)
+                                    <select aria-label="@($"{dateLabel} 근무 상태")" value="@row.WorkStatus.ToString()"
+                                            @onchange="e => ChangeWorkStatus(index, Value(e))">
+                                        <option value="UNCERTAIN">미확정</option>
+                                        <option value="WORK">근무</option>
+                                        <option value="OFF">근무 없음</option>
+                                    </select>
+                                    @if (row.WorkStatus == WorkStatus.UNCERTAIN)
                                     {
-                                        <span class="warning">확인 필요</span>
-                                        <select aria-label="@($"{dateLabel} 근무 상태")" value="@row.WorkStatus.ToString()"
-                                                @onchange="e => ChangeWorkStatus(index, Value(e))">
-                                            <option value="UNCERTAIN">미확정</option>
-                                            <option value="WORK">근무</option>
-                                            <option value="OFF">근무 없음</option>
-                                        </select>
+                                        <div class="warning">확인 필요</div>
                                     }
-                                    else
+                                    else if (row.WorkStatus != row.Original.WorkStatus)
                                     {
-                                        <span>@(row.WorkStatus == WorkStatus.WORK ? "근무" : "근무 없음")</span>
+                                        <div>@(row.Include ? "직접 확인함" : "직접 확인함 · 반영하려면 체크")</div>
                                     }
                                     @if (!string.IsNullOrWhiteSpace(row.Original.AttendanceCode))
                                     {
@@ -265,7 +290,7 @@
         @if (ViewModel.IsConfirmingImport && ViewModel.ImportPreview is { } confirmation)
         {
             <div class="confirmation" role="group" aria-labelledby="schedule-import-confirm">
-                <p id="schedule-import-confirm">신규 일정 @(confirmation.Counts.Inserted)건, 기존 일정 변경 @(confirmation.Counts.Updated)건, 기존 일정 삭제 @(confirmation.Counts.Deleted)건을 반영하시겠습니까?</p>
+                <p id="schedule-import-confirm" tabindex="-1">신규 일정 @(confirmation.Counts.Inserted)건, 기존 일정 변경 @(confirmation.Counts.Updated)건, 기존 일정 삭제 @(confirmation.Counts.Deleted)건을 반영하시겠습니까?</p>
                 <button type="button" @onclick="() => ViewModel.ApplyScheduleImportCommand.ExecuteAsync(null)">반영 확인</button>
                 <button type="button" @onclick="() => ViewModel.CancelImportConfirmationCommand.Execute(null)">계속 편집</button>
             </div>
@@ -277,17 +302,22 @@
                         @onclick="CompareImport">미리보기</button>
                 <button type="button" disabled="@(!ViewModel.CanApplyImport)"
                         @onclick="() => ViewModel.ConfirmScheduleImportCommand.Execute(null)">최종 반영</button>
-                <button type="button" disabled="@IsApplying" @onclick="RemoveImage">이미지 다시 선택</button>
-                <button type="button" disabled="@IsApplying" @onclick="Close">취소</button>
+                <button type="button" disabled="@IsApplying" @onclick="RequestReplaceImage">이미지 다시 선택</button>
+                <button type="button" disabled="@IsApplying" @onclick="RequestClose">취소</button>
             </div>
         }
     }
+    </div>
 </dialog>
 
 @code {
     [Parameter, EditorRequired] public CalendarViewModel ViewModel { get; set; } = default!;
 
     private ElementReference dialog;
+    private enum DiscardAction { Close, ReplaceImage }
+    private DiscardAction? discardAction;
+    private bool originalSize;
+    private (bool Editing, bool Confirming, bool Discarding) renderedStage;
     private IJSObjectReference? module;
     private bool disposed;
     private int imageInputKey;
@@ -318,18 +348,27 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-            return;
-
-        var imported = await JS.InvokeAsync<IJSObjectReference>("import", "./js/schedule-import.js");
-        if (disposed)
+        if (firstRender)
         {
-            await imported.DisposeAsync();
-            return;
+            var imported = await JS.InvokeAsync<IJSObjectReference>("import", "./js/schedule-import.js");
+            if (disposed)
+            {
+                await imported.DisposeAsync();
+                return;
+            }
+
+            module = imported;
+            await module.InvokeVoidAsync("connectImages", dialog);
         }
 
-        module = imported;
-        await module.InvokeVoidAsync("connectImages", dialog);
+        var stage = (HasEditor, ViewModel.IsConfirmingImport, discardAction is not null);
+        if (disposed || stage == renderedStage)
+            return;
+
+        renderedStage = stage;
+        var focusId = discardAction is not null ? "discard-import-heading" :
+            ViewModel.IsConfirmingImport ? "schedule-import-confirm" : "schedule-import-heading";
+        await JS.InvokeVoidAsync("homeHubCalendar.focus", focusId);
     }
 
     public async ValueTask DisposeAsync()
@@ -345,20 +384,48 @@
     {
         CloseSourceList();
         ViewModel.RemoveImportImageCommand.Execute(null);
+        originalSize = false;
         imageInputKey++;
     }
 
-    private void Close() => ViewModel.CloseScheduleImportCommand.Execute(null);
+    private void RequestClose()
+    {
+        if (IsApplying)
+            return;
+
+        if (HasEditor)
+            discardAction = DiscardAction.Close;
+        else
+            ViewModel.CloseScheduleImportCommand.Execute(null);
+    }
+
+    private void RequestReplaceImage() => discardAction = DiscardAction.ReplaceImage;
+
+    private void KeepReview() => discardAction = null;
+
+    private void ConfirmDiscard()
+    {
+        var action = discardAction;
+        discardAction = null;
+        if (action == DiscardAction.ReplaceImage)
+            RemoveImage();
+        else if (action == DiscardAction.Close)
+            ViewModel.CloseScheduleImportCommand.Execute(null);
+    }
 
     private void HandleKey(KeyboardEventArgs args)
     {
         if (args.Key != "Escape")
             return;
 
-        if (SourceListOpen)
+        if (discardAction is not null)
+            KeepReview();
+        else if (SourceListOpen)
             CloseSourceList();
+        else if (ViewModel.IsConfirmingImport)
+            ViewModel.CancelImportConfirmationCommand.Execute(null);
         else
-            Close();
+            RequestClose();
     }
 
     private void ToggleSourceList()

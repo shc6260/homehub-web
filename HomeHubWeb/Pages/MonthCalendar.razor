@@ -14,15 +14,16 @@
     {
         (not null, null) => "일정 추가",
         (not null, not null) => "일정 수정",
+        (null, not null) when ViewModel.IsConfirmingDelete => "일정 삭제",
         (null, not null) => "일정 상세",
         _ => "일정"
     };
 }
 <main class="calendar-page">
-    <h1>우리 집 캘린더</h1>
     @if (showEventPanel)
     {
-        <section class="event-panel" role="dialog" aria-modal="true" aria-label="@panelTitle">
+        <section class="event-panel" role="dialog" aria-modal="true" aria-labelledby="calendar-event-heading" @onkeydown="HandleEventPanelKey">
+            <h2 id="calendar-event-heading" tabindex="-1">@panelTitle</h2>
             @if (ViewModel.IsEventBusy)
             {
                 <p role="status">일정을 처리하는 중입니다.</p>
@@ -76,31 +77,34 @@
     }
     @if (ViewModel.ImportNotice is { } notice)
     {
-        <p role="status">@notice</p>
+        <p class="calendar-notice" role="status">@notice</p>
     }
     <section class="calendar" aria-label="월간 캘린더" inert="@(showEventPanel || ViewModel.IsEventTypeManagerOpen || ViewModel.IsScheduleImportOpen)">
         <header class="calendar-header">
-            <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
-            <div class="calendar-actions">
-                <button class="button" disabled="@ViewModel.IsEventBusy" @onclick="() => ExecuteCommandAsync(ViewModel.AddEventCommand)">일정 추가</button>
-                <button class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null)"
-                    @onclick="() => ExecuteCommandAsync(ViewModel.OpenEventTypeManagerCommand)">일정 유형 관리</button>
-                <button class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null || ViewModel.ImportOperation is not null)"
-                    @onclick="() => ExecuteCommand(ViewModel.OpenScheduleImportCommand)">근무표 이미지 등록</button>
-                <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.GoToTodayCommand)">오늘</button>
-                <div class="month-nav">
-                    <button class="button icon-button" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.PreviousMonthCommand)">‹</button>
-                    <button class="button icon-button" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.NextMonthCommand)">›</button>
+            <div class="calendar-heading">
+                <h1>우리 집 캘린더</h1>
+                <h2>@ViewModel.Month.ToString("yyyy년 M월")</h2>
+                <div class="month-nav" role="group" aria-label="월 이동">
+                    <button type="button" class="button month-arrow previous" aria-label="이전 달" disabled="@(!ViewModel.PreviousMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.PreviousMonthCommand)"></button>
+                    <button type="button" class="button month-arrow next" aria-label="다음 달" disabled="@(!ViewModel.NextMonthCommand.CanExecute(null))" @onclick="() => ExecuteCommandAsync(ViewModel.NextMonthCommand)"></button>
+                    <button type="button" class="button today-button" @onclick="() => ExecuteCommandAsync(ViewModel.GoToTodayCommand)">오늘</button>
                 </div>
+            </div>
+            <div class="calendar-actions">
+                <button type="button" class="button types-button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null)"
+                    @onclick="() => ExecuteCommandAsync(ViewModel.OpenEventTypeManagerCommand)">일정 유형 관리</button>
+                <button type="button" id="calendar-import-schedule" class="button" disabled="@(ViewModel.IsEventBusy || ViewModel.Draft is not null || ViewModel.ImportOperation is not null)"
+                    @onclick="OpenScheduleImport">근무표 이미지 등록</button>
+                <button type="button" id="calendar-add-event" class="button primary-button" disabled="@ViewModel.IsEventBusy" @onclick="OpenAddEvent">일정 추가</button>
             </div>
         </header>
         @if (ViewModel.IsLoading)
         {
-            <p role="status">일정을 불러오는 중입니다.</p>
+            <p class="calendar-status" role="status">일정을 불러오는 중입니다.</p>
         }
         @if (ViewModel.LoadError is { } error)
         {
-            <div>
+            <div class="calendar-status">
                 <p role="alert">@error</p>
                 <button class="button" @onclick="() => ExecuteCommandAsync(ViewModel.RetryCommand)">다시 시도</button>
             </div>
@@ -131,10 +135,13 @@
                 @foreach (var segment in week.Segments)
                 {
                     var item = segment.Event;
-                    <button type="button" class="event-chip @PaletteClass(item.DisplayColor) @(item.StartDate == item.EndDate && item.StartTime is not null ? "timed" : "")"
+                    var chipId = item.Id > 0 ? $"calendar-event-{item.Id}-{week.Sunday}" :
+                        $"calendar-placeholder-{week.Sunday}-{segment.Column}-{segment.Row}";
+                    <button type="button" id="@chipId" class="event-chip @PaletteClass(item.DisplayColor) @(item.StartDate == item.EndDate && item.StartTime is not null ? "timed" : "")"
                          style="@($"grid-column:{segment.Column} / span {segment.Length}; grid-row:{segment.Row}{CustomColorStyle(item.DisplayColor)}")"
+                         aria-label="@EventChipLabel(item)" title="@item.Title"
                          disabled="@(ViewModel.IsEventBusy || item.Id <= 0)"
-                         @onclick="() => ExecuteCommandAsync(ViewModel.OpenEventCommand, item.Id)">
+                         @onclick="() => OpenEvent(item.Id, chipId)">
                         @if (item.StartTime is { } time && item.StartDate.DayNumber >= week.Sunday)
                         {
                             <span class="chip-time">@time.ToString("HH:mm")@if (item.EndTime is { } end){<span>–@end.ToString("HH:mm")</span>}</span>

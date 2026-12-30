@@ -34,6 +34,12 @@ td input:not([type]) { width: 9rem; }
 .uncertain { background: #fff5de; }
 .warning, p[role=alert] { color: #8a361e; }
 .confirmation { border: 1px solid var(--line); padding: 8px; border-radius: 6px; }
+.confirmation h3 { margin: 0; font-size: 1rem; }
+.original-image { margin: 12px 0; }
+.original-image summary { width: fit-content; cursor: pointer; font-weight: 700; padding-block: 8px; }
+.original-image-scroll { max-height: 42dvh; overflow: auto; margin-top: 8px; }
+.original-image-scroll img { display: block; max-width: 100%; height: auto; }
+.original-image-scroll.original-size img { max-width: none; }
 button {
     min-height: 39px;
     padding: 0 12px;

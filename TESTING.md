@@ -52,9 +52,21 @@ HomeHub API 프로젝트에서 기존 User Secrets 또는 서버 측 환경 변�
 dotnet run --project ../HomeHub/src/HomeHub.Api --launch-profile http
 ```
 
-VS Code에서 `HomeHubWeb (Chrome, HTTP)`로 F5를 실행하거나, 터미널에서 `dotnet run --project HomeHubWeb --launch-profile http`를 실행한다. 웹은 `http://localhost:5113`에서 열리고, 개발용 설정은 캘린더 요청을 `http://localhost:5158/api/`로 보낸다.
+VS Code에서 `HomeHubWeb (Chrome, HTTP)`로 F5를 실행하거나, 터미널에서 `dotnet run --project HomeHubWeb --launch-profile http`를 실행한다. 로컬 API에 직접 연결하려면 개발 설정의 `CalendarApi:BaseAddress`를 `http://localhost:5158/api/`로 설정하고 `http://localhost:5113`에서 웹을 연다.
 
 백엔드의 개발 환경 CORS 정책은 웹 출처 `http://localhost:5113`에서 오는 GET, POST, PUT, DELETE 요청과 `Content-Type` 헤더를 허용한다. 기존 API 프로세스가 실행 중이면 이 변경이 적용되도록 다시 빌드해 시작한다.
+
+### 홈서버 일정의 로컬 미리보기
+
+개발 설정에서 `CalendarApi:BaseAddress`는 기본값인 `/api/`를 사용한다. `scripts/homehub-lan-preview.local.json`에 홈서버 API의 주소와 포트를 넣는다. 이 파일은 Git에 포함되지 않는다.
+
+```json
+{
+  "apiOrigin": "http://homehub.lan:5000"
+}
+```
+
+웹을 5113에서 실행한 뒤 다른 터미널에서 `node scripts/homehub-lan-preview.mjs`를 실행하고 `http://localhost:5114/calendar`를 연다. 로컬 프록시는 화면을 5113에서 가져오고 일정 조회를 위 주소로 전달한다. 홈서버 데이터를 바꾸는 요청은 이 미리보기에서 차단한다.
 
 ### 홈서버와 환경별 주소
 

@@ -11,6 +11,8 @@ namespace HomeHubWeb.Tests.Components;
 
 public sealed class CalendarEventTypeTests : BunitContext
 {
+    public CalendarEventTypeTests() => JSInterop.SetupVoid("homeHubCalendar.focus", _ => true).SetVoidResult();
+
     private const string TypesPath = "/api/event-types";
     private const string CalendarPath = "/api/calendar-events";
     private const string DefaultType = """{"id":81,"name":"일반","color":null,"isSystem":true}""";
@@ -102,6 +104,8 @@ public sealed class CalendarEventTypeTests : BunitContext
         Assert.Contains("rose", chips[0].ClassList);
         Assert.DoesNotContain("#446688", chips[0].GetAttribute("style"));
         Assert.Contains("--event-dot:#446688", chips[1].GetAttribute("style"));
+        Assert.Equal("유형색", chips[1].TextContent.Trim());
+        Assert.Contains("2026년 2월 14일, 수정한 유형, 유형색", chips[1].GetAttribute("aria-label"));
 
         Click("삭제");
         Assert.Contains("일반 유형으로 변경됩니다.", cut.Find(".confirmation").TextContent);

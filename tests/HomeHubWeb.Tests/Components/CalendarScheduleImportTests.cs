@@ -7,6 +7,7 @@ using HomeHubWeb.Features.Calendar.ViewModels;
 using HomeHubWeb.Pages;
 using HomeHubWeb.Tests.Services;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeHubWeb.Tests.Components;
@@ -83,7 +84,11 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Assert.Equal("160", thumbnail.GetAttribute("width"));
         Assert.Equal("96", thumbnail.GetAttribute("height"));
         Click(page, "분석 시작");
-        Assert.Empty(page.FindAll("dialog img"));
+        Assert.Equal(thumbnail.GetAttribute("src"), page.Find(".original-image img").GetAttribute("src"));
+        page.Find("[aria-label='12/15 근무 상태']").Change("OFF");
+        Assert.False(page.Find("[aria-label='12/15 반영']").HasAttribute("checked"));
+        page.Find("[aria-label='12/15 근무 상태']").Change("WORK");
+        page.Find("[aria-label='12/15 반영']").Change(true);
         page.Find("dialog .settings select").Change("72");
         page.Find("button[aria-label='반영 대상 목록']").Click();
         Assert.Equal(2, page.FindAll("[role=option]").Count);
@@ -110,6 +115,14 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Assert.Equal("내 근무표", requests[0]["importSourceName"]!.GetValue<string>());
         Assert.Equal("가족 근무표", requests[1]["importSourceName"]!.GetValue<string>());
         Assert.Equal(0, applies);
+        Click(page, "이미지 다시 선택");
+        Assert.Contains("검토 내용을 버릴까요?", page.Find("#discard-import-heading").TextContent);
+        Click(page, "계속 검토");
+        Assert.Equal("22:00", page.Find("[aria-label='12/15 시작 시간']").GetAttribute("value"));
+        Assert.False(Button(page, "최종 반영").HasAttribute("disabled"));
+        Click(page, "최종 반영");
+        page.Find("dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        Assert.Empty(page.FindAll("#discard-import-heading, #schedule-import-confirm"));
         Click(page, "최종 반영");
         Assert.Contains("신규 일정 1건", page.Find(".confirmation").TextContent);
         Assert.Equal(0, applies);
@@ -119,6 +132,37 @@ public sealed class CalendarScheduleImportTests : BunitContext
         Assert.Equal(2, calendarLoads);
         Assert.Equal(2, sourceLoads);
         Assert.Contains("일정을 반영했습니다", page.Find("[role=status]").TextContent);
+    }
+
+    [Fact]
+    public void 검토_내용은_폐기를_확인한_뒤에만_지워진다()
+    {
+        using var http = CreateClient((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            return Task.FromResult(path == Extraction
+                ? Json($$"""{"status":"SUCCESS","warnings":[],"schedules":[{{Work}}]}""")
+                : Options(path));
+        });
+
+        var page = Open(http);
+        Upload(page);
+        Click(page, "분석 시작");
+        page.Find("[aria-label='12/15 일정 제목']").Input("수정한 근무");
+        Click(page, "닫기");
+        page.Find("dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        Assert.Equal("수정한 근무", page.Find("[aria-label='12/15 일정 제목']").GetAttribute("value"));
+
+        Click(page, "이미지 다시 선택");
+        Click(page, "버리고 이미지 다시 선택");
+        Assert.NotNull(page.Find("input[type=file]"));
+        Assert.Empty(page.FindAll("dialog table, dialog img"));
+
+        Upload(page);
+        Click(page, "분석 시작");
+        Click(page, "취소");
+        Click(page, "버리고 닫기");
+        Assert.Empty(page.FindAll("dialog"));
     }
 
     [Fact]
@@ -277,6 +321,7 @@ public sealed class CalendarScheduleImportTests : BunitContext
 
     private IRenderedComponent<MonthCalendar> Open(HttpClient http)
     {
+        JSInterop.SetupVoid("homeHubCalendar.focus", _ => true).SetVoidResult();
         JSInterop.SetupModule("./js/schedule-import.js").SetupVoid("connectImages", _ => true).SetVoidResult();
         Services.AddSingleton(new CalendarViewModel(new CalendarApiService(http), new EventTypeApiService(http),
             new ScheduleImportApiService(http), new DateOnly(2026, 12, 15)));

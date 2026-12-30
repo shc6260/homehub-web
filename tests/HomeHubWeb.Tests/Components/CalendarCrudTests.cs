@@ -5,12 +5,15 @@ using HomeHubWeb.Features.Calendar.Services;
 using HomeHubWeb.Features.Calendar.ViewModels;
 using HomeHubWeb.Pages;
 using HomeHubWeb.Tests.Services;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeHubWeb.Tests.Components;
 
 public sealed class CalendarCrudTests : BunitContext
 {
+    public CalendarCrudTests() => JSInterop.SetupVoid("homeHubCalendar.focus", _ => true).SetVoidResult();
+
     private const string TypesPath = "/api/event-types";
     private const string Types = """
         [{"id":5,"name":"집안일","isSystem":false},{"id":713,"name":"일반","isSystem":true}]
@@ -72,7 +75,8 @@ public sealed class CalendarCrudTests : BunitContext
         void Click(string label) => cut.FindAll("button").Single(button => button.TextContent.Trim() == label).Click();
 
         Click("일정 추가");
-        Assert.NotNull(cut.Find("[role=dialog][aria-modal=true][aria-label='일정 추가'] form"));
+        Assert.NotNull(cut.Find("[role=dialog][aria-modal=true][aria-labelledby='calendar-event-heading'] form"));
+        Assert.Equal("일정 추가", cut.Find("#calendar-event-heading").TextContent);
         Assert.True(cut.Find(".calendar").HasAttribute("inert"));
         Assert.Equal("713", cut.Find("option[selected]").GetAttribute("value"));
         cut.Find("select").Change("5");
@@ -93,10 +97,11 @@ public sealed class CalendarCrudTests : BunitContext
         Assert.Equal("5", cut.Find("option[selected]").GetAttribute("value"));
         Assert.Equal("가족 여행", cut.Find("input[maxlength]").GetAttribute("value"));
         cut.Find("input[maxlength]").Change("취소할 변경");
-        Click("취소");
+        cut.Find(".event-panel").KeyDown(new KeyboardEventArgs { Key = "Escape" });
         Assert.Contains("가족 여행", cut.Find("[role=dialog][aria-modal=true] dl").TextContent);
-        Assert.All(cut.FindAll(".event-chip"), chip => Assert.Equal("가족 여행", chip.TextContent.Trim()));
-        Click("닫기");
+        Assert.All(cut.FindAll(".chip-title"), chip => Assert.Equal("가족 여행", chip.TextContent.Trim()));
+        cut.Find(".event-panel").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        Assert.Empty(cut.FindAll(".event-panel"));
 
         cut.FindAll(".event-chip")[1].Click();
         Click("수정");

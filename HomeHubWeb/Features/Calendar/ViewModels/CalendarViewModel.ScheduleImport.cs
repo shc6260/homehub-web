@@ -133,7 +133,6 @@ public sealed partial class CalendarViewModel
                 CreateImportDate(ImportYear, row.Month, row.Day), row.WorkStatus == WorkStatus.OFF ? "" : "근무",
                 ParseImportTime(row.StartTime), ParseImportTime(row.EndTime), row.WorkStatus,
                 row.WorkStatus != WorkStatus.UNCERTAIN)).ToArray();
-            ImportImage = null;
             completedAnalysis = result;
         });
 

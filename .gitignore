@@ -4,3 +4,6 @@
 
 # Test reports
 TestResults/
+
+# Machine-specific LAN preview target
+/scripts/homehub-lan-preview.local.json
