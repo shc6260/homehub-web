@@ -1,3 +1,4 @@
+using System.Globalization;
 using HomeHubWeb.Features.Calendar.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -100,9 +101,15 @@ public partial class MonthCalendar
 
     private static string? CustomColorStyle(string? color)
     {
-        if (color is not { Length: 7 } || color[0] != '#' || !color.Skip(1).All(Uri.IsHexDigit))
+        if (color is not { Length: 7 } || color[0] != '#' ||
+            !int.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgb))
             return null;
 
-        return $"; --event-dot:{color}; --event-bg:color-mix(in srgb, {color} 18%, white)";
+        var red = MixWithWhite((rgb >> 16) & 0xff);
+        var green = MixWithWhite((rgb >> 8) & 0xff);
+        var blue = MixWithWhite(rgb & 0xff);
+        return $"; --event-dot:{color}; --event-bg:#{red:X2}{green:X2}{blue:X2}";
+
+        static int MixWithWhite(int channel) => (int)Math.Round(channel * 0.18 + 255 * 0.82, MidpointRounding.AwayFromZero);
     }
 }

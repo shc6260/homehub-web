@@ -51,5 +51,6 @@ public sealed class CalendarApiComponentTests : BunitContext
         Assert.All(chips, chip => Assert.Equal("API 가족 여행", chip.TextContent.Trim()));
         Assert.Contains("span 2", chips[1].GetAttribute("style"));
         Assert.Contains("--event-dot:#3B82F6", chips[1].GetAttribute("style"));
+        Assert.All(chips, chip => Assert.Contains("--event-bg:#DCE9FD", chip.GetAttribute("style")));
     }
 }
